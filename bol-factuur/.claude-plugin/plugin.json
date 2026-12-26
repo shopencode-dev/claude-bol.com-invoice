@@ -1,7 +1,7 @@
 {
   "name": "bol-factuur",
   "displayName": "bol-factuur",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Makes a Dutch or French PDF invoice from an open bol.com invoice request, in the customer's language, with your own seller details, logo, number series and HTML template. Works in any language you write in.",
   "author": { "name": "Shopencode" },
   "homepage": "https://github.com/shopencode-dev/claude-bol.com-invoice",

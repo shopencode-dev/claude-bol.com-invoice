@@ -16,6 +16,7 @@ Talk to Claude in any language: English, Dutch, German, French, Turkish or which
 - **Picks the invoice language automatically**, Dutch or French, from the customer's language on the page.
 - **Prints the seller details a Dutch invoice needs:** legal name, address, KVK number, VAT identification number (btw-id) and contact details.
 - **Puts your logo on the invoice**, from a PNG, JPG or SVG file.
+- **Uses the right country's VAT rate:** Dutch *btw* for the Netherlands, Belgian VAT under OSS for Belgium.
 - **Splits VAT to the cent**, including orders with more than one rate.
 - **Numbers invoices sequentially.** An order keeps its number, and a number is never used twice.
 - **Lets you edit the HTML and CSS template** with a live A4 preview in both languages.
@@ -74,11 +75,11 @@ No. You download the PDF, upload it and click **Save invoice** yourself, so you 
 
 ### Does it work for customers in Belgium?
 
-For consumers in Belgium, yes: Claude asks which VAT rate applies. For a Belgian customer with a VAT number it makes no PDF, because a Peppol e-invoice may be needed.
+Yes, for consumers and businesses. A customer in Belgium gets an invoice in Dutch or French with the Belgian VAT rate, as under the One Stop Shop (OSS). You set the Belgian rates on the settings page, per product if needed. More in the [plugin documentation](bol-factuur/README.md#customers-in-belgium).
 
 ### Which invoices are not supported?
 
-Credit notes (*creditfacturen*) and 0% intra-Community invoices. If the customer has a VAT number from another country, Claude asks you first.
+Credit notes (*creditfacturen*) and 0% intra-Community invoices. If the customer has a VAT number from outside the Netherlands and Belgium, Claude asks you first.
 
 ### Where is my data stored?
 

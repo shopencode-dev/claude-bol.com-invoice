@@ -24,7 +24,8 @@ import render  # noqa: E402
 from languages import LANGUAGES, country_name, detect, fmt_date, fmt_eur, fmt_rate  # noqa: E402
 
 CENT = Decimal("0.01")
-NL_RATES = {Decimal(9), Decimal(21)}
+VAT_RATES = {"NL": [Decimal(21), Decimal(9)],
+             "BE": [Decimal(21), Decimal(12), Decimal(6), Decimal(9)]}  # 9: Dutch rate, for sellers without OSS
 MAX_FOREIGN_RATE = Decimal(27)
 
 COUNTRY_ALIASES = {
@@ -304,33 +305,47 @@ def read_request(raw, issues):
     return r, True
 
 
-def check_customer_country(r, has_rate_override, confirmed, issues):
-    """Cases where Dutch VAT is not self-evident. Returns True for NL rates."""
-    vat_country = r["vat"][:2] if r["vat"] and r["vat"][:2].isalpha() else None
-    if r["country"] == "BE" and r["vat"]:
-        issues.block("be_peppol", "The customer is in Belgium and has a VAT number. Since 1 January 2026 such customers may "
-                     "need a Peppol e-invoice, so no PDF was made and no number was used. Send it from accounting "
-                     "software or through a Peppol access point.")
-        return False
-    foreign_vat = r["vat"] and (r["country"] != "NL" or (vat_country and vat_country != "NL"))
-    if foreign_vat and "foreign_vat" not in confirmed:
-        issues.ask("foreign_vat", f"The customer may be VAT-registered abroad (country {r['country']}, VAT number {r['vat']}). "
-                   "This plugin does not make 0% intra-Community invoices; an accountant should decide on those. "
-                   "Continue only if the user explicitly wants a normal invoice with VAT.",
-                   "--confirm foreign_vat --vat-rate <rate>")
-    elif r["country"] != "NL" and not has_rate_override:
-        issues.ask("foreign_rate", f"The customer's country is {r['country']}. Which VAT rate applies? "
-                   "(For distance sales under OSS it is usually the rate of the customer's country.)", "--vat-rate <rate>")
-    return r["country"] == "NL"
+def check_vat_number(r, confirmed, issues):
+    """A VAT number from abroad may mean a 0% supply. Returns False if the user has to decide."""
+    number = r["vat"]
+    if not number:
+        return True
+    vat_country = number[:2] if number[:2].isalpha() else r["country"]
+    if r["country"] == "BE" and vat_country == "BE":
+        issues.warn("be_vat_number", "The customer has a Belgian VAT number. This is a normal invoice with Belgian VAT, "
+                    "not a 0% intra-Community invoice.")
+        return True
+    if (r["country"], vat_country) == ("NL", "NL") or "foreign_vat" in confirmed:
+        return True
+    issues.ask("foreign_vat", f"The customer may be VAT-registered abroad (country {r['country']}, VAT number {number}). "
+               "This plugin does not make 0% intra-Community invoices; an accountant should decide on those. "
+               "Continue only if the user explicitly wants a normal invoice with VAT.",
+               "--confirm foreign_vat --vat-rate <rate>")
+    return False
 
 
-def assign_rates(r, profile, overrides, domestic, issues):
-    """Rate per line: explicit override, then EAN exception, then the default."""
-    per_ean = {str(k).strip(): v for k, v in (profile.get("vat_overrides") or {}).items()}
-    default = profile.get("default_vat_rate")
+def assign_rates(r, profile, overrides, issues):
+    """Rate per line: given by the user, else the EAN exception, else the default of the customer's country.
+
+    Sales to Belgium get the Belgian rate, as under the One Stop Shop (OSS). An
+    exception with only a Dutch rate says nothing about Belgium, so that is asked.
+    """
+    country, exceptions, default = r["country"], {}, None
+    if country in VAT_RATES:
+        saved = {code: {str(k).strip(): v for k, v in (profile.get(f"vat_overrides{suffix}") or {}).items()}
+                 for code, suffix in (("NL", ""), ("BE", "_be"))}
+        exceptions, default = saved[country], profile.get("default_vat_rate")
+        if country == "BE":
+            exceptions = {**dict.fromkeys(saved["NL"], "ask"), **exceptions}
+            standard = 21 if default == 21 else None  # both countries have 21% as standard rate
+            default = profile.get("default_vat_rate_be") or standard
+    unknown = []
     for line in r["lines"]:
-        chosen = next((v for v in (overrides.get(line["ean"]), overrides.get(None),
-                                   per_ean.get(line["ean"]), default) if v not in (None, "")), None)
+        chosen = next((v for v in (overrides.get(line["ean"]), overrides.get(None), exceptions.get(line["ean"]), default)
+                       if v not in (None, "")), "ask" if country != "NL" else None)
+        if chosen == "ask":
+            unknown.append(f"{line['title']} (EAN {line['ean'] or 'unknown'})")
+            continue
         try:
             rate = parse_rate(chosen)
         except (InvalidOperation, ValueError):
@@ -339,13 +354,18 @@ def assign_rates(r, profile, overrides, domestic, issues):
         if rate == 0:
             issues.block("vat_zero", "An invoice with 0% VAT needs a special statement and is not supported by this plugin.")
             return False
-        if domestic and rate not in NL_RATES:
-            issues.block("vat_rate", f"The VAT rate for the Netherlands must be 9 or 21, got {fmt_rate(rate)}.")
-            return False
-        if not 0 < rate <= MAX_FOREIGN_RATE:
-            issues.block("vat_rate", f"Invalid VAT rate: {fmt_rate(rate)}.")
+        allowed = VAT_RATES.get(country)
+        if rate not in allowed if allowed else not 0 < rate <= MAX_FOREIGN_RATE:
+            issues.block("vat_rate", f"{fmt_rate(rate)} is not a VAT rate for customers in {country}."
+                         + (f" Possible: {', '.join(map(fmt_rate, allowed))}." if allowed else ""))
             return False
         line["rate"] = rate
+    if unknown:
+        issues.ask("foreign_rate", f"Which VAT rate applies in {country} to: {'; '.join(unknown)}? For distance sales under "
+                   "OSS it is the rate of the customer's country."
+                   + (" It can be saved per product on the settings page." if country == "BE" else ""),
+                   "--vat-rate <rate>, or --vat-rate <EAN>=<rate> per product")
+        return False
     return True
 
 
@@ -525,8 +545,7 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
 
     groups = None
     if readable:
-        domestic = check_customer_country(r, bool(vat_rates), confirmed, issues)
-        if chosen and assign_rates(r, profile, vat_rates or {}, domestic, issues):
+        if check_vat_number(r, confirmed, issues) and chosen and assign_rates(r, profile, vat_rates or {}, issues):
             groups = split_vat(r["lines"])
         if r["country"] == "NL" and not re.match(r"\d{4} ?[A-Za-z]{2} \S", r["postcode_city"]):
             issues.warn("postcode", f"Unusual customer postcode: '{r['postcode_city']}'. Compare it with the page.")
@@ -580,7 +599,8 @@ SAMPLE_PROFILE = {
     "street": "Voorbeeldstraat 1", "postcode": "1234 AB", "city": "Amsterdam", "country": "NL",
     "email": "info@voorbeeld.example", "phone": "", "website": "", "kvk": "12345678", "vat_id": "NL123456789B13",
     "accent_color": "#1a1a1a", "footer_text": "", "default_vat_rate": 21,
-    "vat_overrides": {"8700000000028": 9}, "counter_id": "main",
+    "vat_overrides": {"8700000000028": 9}, "default_vat_rate_be": 21, "vat_overrides_be": {"8700000000028": 6},
+    "counter_id": "main",
 }
 SAMPLE_REQUEST = {
     "order_number": "C000TEST01", "order_date": "13-10-2026", "total_incl": "51.35",
@@ -597,23 +617,21 @@ SAMPLE_REQUEST = {
 
 
 SAMPLE_CHANGES_FR = {
-    "language": "fr French", "customer_kvk": "0123.456.749", "customer_name": "Client Test",
+    "language": "fr French", "customer_kvk": "0123.456.749", "customer_vat": "BE0123456749", "customer_name": "Client Test",
     "customer_street": "Rue de l'Exemple 25", "customer_postcode_city": "1000 Bruxelles", "customer_country": "BE",
 }
 
 
 def sample_context(language="nl"):
     """Made-up invoice for template checks and the preview on the settings page."""
-    request, rates = SAMPLE_REQUEST, None
+    request = SAMPLE_REQUEST
     if language == "fr":
         titles = ("Produit d'exemple avec 21 % de TVA", "Produit d'exemple avec 6 % de TVA")
         request = {**request, **SAMPLE_CHANGES_FR,
                    "lines": [{**line, "title": title} for line, title in zip(request["lines"], titles)]}
-        rates = {None: Decimal(21), "8700000000028": Decimal(6)}
     counters = {"main": {"data": {"prefix": "2026-", "next": 1, "padding": 4}, "version": 1}}
     result, plan = prepare(request, {"main": {"data": SAMPLE_PROFILE, "version": 1}}, counters, None,
-                           delivery_date="15-10-2026", vat_rates=rates, today=dt.date(2026, 10, 16),
-                           check_engine=False)
+                           delivery_date="15-10-2026", today=dt.date(2026, 10, 16), check_engine=False)
     if not plan:
         raise RuntimeError(result["issues"])
     return plan["context"]

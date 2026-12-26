@@ -39,7 +39,7 @@ class Store:
 
     def __init__(self, **profile):
         self.docs = {
-            "profiles/main": [{**invoice.SAMPLE_PROFILE, "vat_overrides": {}, **profile}, 1],
+            "profiles/main": [{**invoice.SAMPLE_PROFILE, "vat_overrides": {}, "vat_overrides_be": {}, **profile}, 1],
             "counters/main": [{"prefix": "2026-", "next": 1, "padding": 4}, 1],
         }
 
@@ -193,12 +193,37 @@ class Numbering(unittest.TestCase):
 
 
 class Stops(unittest.TestCase):
-    def test_belgian_business_customer_gets_no_invoice(self):
-        result, plan = Store().prepare(request(customer_country="BE", customer_vat="BE 0123.456.789",
-                                               customer_postcode_city="1000 Brussel"),
-                                       vat_rates={None: Decimal(21)}, confirmed=["foreign_vat"])
-        self.assertEqual((result["status"], codes(result), plan), ("blocked", ["be_peppol"], None))
-        self.assertNotIn("reserve_ops", result)
+    def belgian(self, **changes):
+        return request(**{"customer_country": "BE", "customer_postcode_city": "1000 Brussel", **changes})
+
+    def test_belgian_customer_gets_belgian_vat_without_questions(self):
+        result, plan = Store().prepare(self.belgian())
+        self.assertEqual((result["status"], result["warnings"]), ("ok", []))
+        self.assertEqual(plan["context"]["vat_groups"][0]["rate"], "21%")
+        self.assertEqual(plan["context"]["customer"]["country"], "België")
+        result, _ = Store(default_vat_rate_be=6).prepare(self.belgian())
+        self.assertEqual(result["summary"]["vat_groups"][0]["rate"], "6%")
+
+    def test_belgian_business_customer_gets_an_invoice(self):
+        for number in ("BE 0123.456.749", "0123456749"):
+            result, _ = Store().prepare(self.belgian(customer_vat=number))
+            self.assertEqual((result["status"], [w["code"] for w in result["warnings"]]), ("ok", ["be_vat_number"]), number)
+            self.assertEqual(len(result["reserve_ops"]), 3)
+        self.assertEqual(codes(Store().prepare(self.belgian(customer_vat="DE123456789"))[0]), ["foreign_vat"])
+
+    def test_dutch_exception_is_not_used_for_belgium(self):
+        ean = REQUEST["lines"][0]["ean"]
+        store = Store(vat_overrides={ean: 9})
+        self.assertEqual(store.prepare()[0]["summary"]["vat_groups"][0]["rate"], "9%")
+        self.assertEqual(codes(store.prepare(self.belgian())[0]), ["foreign_rate"])
+        self.assertEqual(store.prepare(self.belgian(), vat_rates={ean: Decimal(6)})[0]["status"], "ok")
+        result, _ = Store(vat_overrides={ean: 9}, vat_overrides_be={ean: 6}).prepare(self.belgian())
+        self.assertEqual(result["summary"]["vat_groups"][0]["rate"], "6%")
+
+    def test_belgian_default_is_asked_when_it_cannot_be_known(self):
+        self.assertEqual(Store(default_vat_rate_be=None).prepare(self.belgian())[0]["status"], "ok")
+        self.assertEqual(codes(Store(default_vat_rate=9, default_vat_rate_be=None).prepare(self.belgian())[0]), ["foreign_rate"])
+        self.assertEqual(codes(Store().prepare(self.belgian(), vat_rates={None: Decimal(19)})[0]), ["vat_rate"])
 
     def test_foreign_vat_number_needs_a_decision(self):
         r = request(customer_country="DE", customer_vat="DE123456789", customer_postcode_city="10115 Berlin")
@@ -207,11 +232,12 @@ class Stops(unittest.TestCase):
         result, _ = Store().prepare(r, confirmed=["foreign_vat"], vat_rates={None: Decimal(19)})
         self.assertEqual(result["status"], "ok")
 
-    def test_foreign_consumer_needs_a_rate(self):
-        r = request(customer_country="BE", customer_postcode_city="1000 Brussel")
+    def test_other_countries_need_a_rate_for_every_line(self):
+        r = request(customer_country="LU", customer_postcode_city="1111 Luxembourg", total_incl="51.35",
+                    lines=copy.deepcopy(invoice.SAMPLE_REQUEST["lines"]))
         self.assertEqual(codes(Store().prepare(r)[0]), ["foreign_rate"])
-        _, plan = Store().prepare(r, vat_rates={None: Decimal(21)})
-        self.assertEqual(plan["context"]["customer"]["country"], "België")
+        self.assertEqual(codes(Store().prepare(r, vat_rates={"8700000000028": Decimal(3)})[0]), ["foreign_rate"])
+        self.assertEqual(Store().prepare(r, vat_rates={None: Decimal(17)})[0]["status"], "ok")
 
     def test_dutch_rates_only_for_dutch_customers(self):
         self.assertEqual(codes(Store().prepare(vat_rates={None: Decimal(19)})[0]), ["vat_rate"])

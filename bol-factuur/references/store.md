@@ -28,7 +28,7 @@ Take the artifact with the exact title `bol-factuur settings` that the user owns
 
 | Path | Contents |
 |---|---|
-| `profiles/<id>` | Seller details, `logo_asset`, `accent_color`, `footer_text` (Dutch), `footer_text_fr`, `default_vat_rate`, `vat_overrides`, `counter_id` |
+| `profiles/<id>` | Seller details, `logo_asset`, `accent_color`, `footer_text` (Dutch), `footer_text_fr`, `default_vat_rate` and `vat_overrides` (`{EAN: rate}`) for the Netherlands, `default_vat_rate_be` and `vat_overrides_be` for Belgium, `counter_id` |
 | `counters/<id>` | `{prefix, next, padding}` |
 | `invoices/<order number>` | `{invoice_number, invoice_date, delivery_date, total_incl, status, profile_id}` |
 | `numbers/<invoice number>` | `{prefix, seq, order_number}`: lets the store give out each number only once |

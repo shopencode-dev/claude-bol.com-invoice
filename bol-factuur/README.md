@@ -28,7 +28,7 @@ You can also just ask in your own words. The invoice request is a page like `htt
 | Seller details | Legal name, address, KVK number, VAT ID and contact details, checked as you type |
 | Logo and style | Upload a PNG, JPG or SVG logo, choose a colour, and add a footer text in Dutch and French |
 | Next invoice number | Prefix, number and digits, for example `2026-0001` |
-| VAT rates | 21% or 9% by default, with exceptions per product by EAN |
+| VAT rates | A default for the Netherlands and one for Belgium, with exceptions per product by EAN |
 | Invoice template | Change the HTML and CSS beside a live preview in Dutch or French |
 | Invoices made | List of the numbers given out |
 
@@ -39,6 +39,12 @@ With several bol.com accounts, add a seller for each. Claude picks the right one
 bol.com shows the customer's language on the invoice request, for example `nl Dutch` or `fr French`. The headings, dates, amounts and country names on the invoice follow it. If the page shows no language or another one, Claude asks you to choose Dutch or French.
 
 One template serves both languages. Headings come from label fields such as `{{ label.invoice }}`, which print "Factuur" or "Facture". For your own text, use `{% if invoice.language == "fr" %}`.
+
+## Customers in Belgium
+
+An order for Belgium gets a normal invoice with Belgian VAT, as under the One Stop Shop (OSS). The default is 21%; choose another rate, or a rate per product, on the settings page. If you do not use OSS and charge Dutch VAT, you can choose 9% there too.
+
+This also applies to a Belgian customer with a VAT number, and Claude then mentions that it is not a 0% intra-Community invoice. OSS itself covers sales to consumers, so check with your accountant how you report sales to businesses. The plugin is for sellers established in the Netherlands. If your company also has an establishment in Belgium, Belgian e-invoicing through Peppol may be required.
 
 ## What it guarantees
 
@@ -51,9 +57,9 @@ One template serves both languages. Headings come from label fields such as `{{ 
 
 | Situation | What happens |
 |---|---|
-| Customer in Belgium with a VAT number | No PDF. A Peppol e-invoice may be needed |
-| VAT number from outside the Netherlands | You decide. 0% intra-Community invoices are not supported |
-| Customer outside the Netherlands without a VAT number | Claude asks for the VAT rate |
+| VAT number from outside the Netherlands and Belgium | You decide. 0% intra-Community invoices are not supported |
+| Customer outside the Netherlands and Belgium | Claude asks for the VAT rate |
+| Product with a VAT exception, but no Belgian rate saved | Claude asks for the Belgian rate |
 | Customer's language missing or not Dutch or French | Claude asks which of the two to use |
 | New year, but the prefix has the old year | Claude asks whether to start a new series |
 
