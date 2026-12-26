@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Factuur {{ invoice.number }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 18mm 20mm;
+    @bottom-right { content: "Pagina " counter(page) " van " counter(pages); font: 8pt "Inter", "Helvetica Neue", Arial, "Liberation Sans", sans-serif; color: #666; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #1a1a1a; background: #fff; font: 9.5pt/1.5 "Inter", "Helvetica Neue", Arial, "Liberation Sans", sans-serif; }
+  p { margin: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 0; text-align: left; vertical-align: top; font-weight: normal; }
+  .num { text-align: right; white-space: nowrap; }
+
+  .top td:last-child { width: 82mm; }
+  .logo { display: block; max-width: 60mm; max-height: 25mm; }
+  .brand { font-size: 17pt; font-weight: 700; line-height: 1.2; color: {{ seller.accent_color }}; }
+
+  h1 { margin: 13mm 0 7mm; font-size: 25pt; font-weight: 700; line-height: 1; color: {{ seller.accent_color }}; }
+  h2 { margin: 0 0 1mm; font-size: 8.5pt; font-weight: 400; color: #666; }
+
+  .info td:last-child { width: 82mm; }
+  .meta th { width: 39mm; color: #666; }
+  .meta td { font-weight: 600; }
+
+  .lines { margin-top: 11mm; }
+  .lines thead { display: table-header-group; }
+  .lines th { padding: 0 0 2mm 4mm; border-bottom: 0.5mm solid {{ seller.accent_color }}; font-size: 8.5pt; color: #666; vertical-align: bottom; }
+  .lines td { padding: 2.6mm 0 2.6mm 4mm; border-bottom: 0.2mm solid #ddd; }
+  .lines tr { break-inside: avoid; }
+  .lines th:first-child, .lines td:first-child { padding-left: 0; overflow-wrap: anywhere; }
+
+  .totals { width: 82mm; margin: 5mm 0 0 auto; break-inside: avoid; }
+  .totals th, .totals td { padding: 1mm 0; }
+  .totals .total th, .totals .total td { padding-top: 2.5mm; border-top: 0.5mm solid {{ seller.accent_color }}; font-size: 12.5pt; font-weight: 700; }
+  .totals .gap th, .totals .gap td { padding-bottom: 2.5mm; }
+
+  .footer { margin-top: 13mm; color: #444; break-inside: avoid; }
+  .draft { position: fixed; top: 105mm; left: 0; width: 100%; text-align: center; font-size: 82pt; font-weight: 700; color: #d00; opacity: 0.13; transform: rotate(-28deg); }
+
+  @media screen { body { width: 210mm; min-height: 297mm; padding: 16mm 18mm 20mm; } }
+</style>
+</head>
+<body>
+{% if invoice.preview %}
+<div class="draft">CONCEPT</div>
+{% endif %}
+
+<table class="top">
+  <tr>
+    <td>
+      {% if seller.logo %}
+      <img class="logo" src="{{ seller.logo }}" alt="{{ seller.display_name }}">
+      {% else %}
+      <p class="brand">{{ seller.display_name }}</p>
+      {% endif %}
+    </td>
+    <td>
+      <p><strong>{{ seller.legal_name }}</strong></p>
+      <p>{{ seller.street }}</p>
+      <p>{{ seller.postcode }} {{ seller.city }}</p>
+      <p>{{ seller.country }}</p>
+      {% if seller.email %}
+      <p>{{ seller.email }}</p>
+      {% endif %}
+      {% if seller.phone %}
+      <p>{{ seller.phone }}</p>
+      {% endif %}
+      {% if seller.website %}
+      <p>{{ seller.website }}</p>
+      {% endif %}
+      <p>KVK-nummer {{ seller.kvk }}</p>
+      <p>Btw-id {{ seller.vat_id }}</p>
+    </td>
+  </tr>
+</table>
+
+<h1>Factuur</h1>
+
+<table class="info">
+  <tr>
+    <td>
+      <h2>Factuuradres</h2>
+      <p><strong>{{ customer.name }}</strong></p>
+      {% for line in customer.extra_lines %}
+      <p>{{ line }}</p>
+      {% endfor %}
+      <p>{{ customer.street }}</p>
+      <p>{{ customer.postcode_city }}</p>
+      {% if customer.country %}
+      <p>{{ customer.country }}</p>
+      {% endif %}
+      {% if customer.kvk %}
+      <p>KVK-nummer {{ customer.kvk }}</p>
+      {% endif %}
+      {% if customer.vat_id %}
+      <p>Btw-id {{ customer.vat_id }}</p>
+      {% endif %}
+    </td>
+    <td>
+      <table class="meta">
+        <tr><th>Factuurnummer</th><td>{{ invoice.number }}</td></tr>
+        <tr><th>Factuurdatum</th><td>{{ invoice.date }}</td></tr>
+        <tr><th>Leverdatum</th><td>{{ invoice.delivery_date }}</td></tr>
+        <tr><th>Bestelnummer bol</th><td>{{ invoice.order_number }}</td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<table class="lines">
+  <thead>
+    <tr>
+      <th>Omschrijving</th>
+      <th>EAN</th>
+      <th class="num">Aantal</th>
+      <th class="num">Prijs excl. btw</th>
+      <th class="num">Btw %</th>
+      <th class="num">Bedrag excl. btw</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for line in lines %}
+    <tr>
+      <td>{{ line.title }}</td>
+      <td>{{ line.ean }}</td>
+      <td class="num">{{ line.quantity }}</td>
+      <td class="num">{{ line.unit_net }}</td>
+      <td class="num">{{ line.vat_rate }}</td>
+      <td class="num">{{ line.net }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<table class="totals">
+  <tr><th>Subtotaal excl. btw</th><td class="num">{{ totals.net }}</td></tr>
+  {% for group in vat_groups %}
+  <tr{% if loop.last %} class="gap"{% endif %}><th>Btw-bedrag {{ group.rate }} over {{ group.net }}</th><td class="num">{{ group.vat }}</td></tr>
+  {% endfor %}
+  <tr class="total"><th>Totaal incl. btw</th><td class="num">{{ totals.gross }}</td></tr>
+</table>
+
+{% if seller.footer_lines %}
+<div class="footer">
+  {% for line in seller.footer_lines %}
+  <p>{{ line }}</p>
+  {% endfor %}
+</div>
+{% endif %}
+</body>
+</html>

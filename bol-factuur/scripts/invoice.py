@@ -1,0 +1,665 @@
+#!/usr/bin/env python3
+"""Validate a bol.com invoice request, split VAT and plan the invoice number.
+
+This script never talks to the network or to the settings store. It reads files
+and prints one JSON object. The skill sends the returned `reserve_ops` to the
+settings artifact unchanged, so no numbering decision is left to the model.
+
+Exit codes: 0 = ok, 2 = needs input or blocked (see `issues`), 1 = usage error.
+Messages are Turkish because they are shown to the user; codes are stable.
+"""
+
+import argparse
+import datetime as dt
+import json
+import re
+import sys
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import render  # noqa: E402
+
+CENT = Decimal("0.01")
+NL_RATES = {Decimal(9), Decimal(21)}
+MAX_FOREIGN_RATE = Decimal(27)
+PREVIEW_NUMBER = "CONCEPT"
+
+COUNTRY_ALIASES = {
+    "NEDERLAND": "NL", "NETHERLANDS": "NL", "THE NETHERLANDS": "NL",
+    "BELGIË": "BE", "BELGIE": "BE", "BELGIUM": "BE", "BELGIQUE": "BE",
+}
+COUNTRY_NAMES = {
+    "AT": "Oostenrijk", "BE": "België", "BG": "Bulgarije", "CY": "Cyprus",
+    "CZ": "Tsjechië", "DE": "Duitsland", "DK": "Denemarken", "EE": "Estland",
+    "ES": "Spanje", "FI": "Finland", "FR": "Frankrijk", "GR": "Griekenland",
+    "HR": "Kroatië", "HU": "Hongarije", "IE": "Ierland", "IT": "Italië",
+    "LT": "Litouwen", "LU": "Luxemburg", "LV": "Letland", "MT": "Malta",
+    "NL": "Nederland", "PL": "Polen", "PT": "Portugal", "RO": "Roemenië",
+    "SE": "Zweden", "SI": "Slovenië", "SK": "Slowakije",
+}
+
+
+class Issues:
+    """Collects everything that stops an invoice, so the user is asked once."""
+
+    def __init__(self):
+        self.items = []
+        self.warnings = []
+
+    def block(self, code, message):
+        self.items.append({"code": code, "kind": "blocked", "message": message})
+
+    def ask(self, code, message, resolve_with):
+        self.items.append({"code": code, "kind": "question", "message": message,
+                           "resolve_with": resolve_with})
+
+    def warn(self, code, message):
+        self.warnings.append({"code": code, "message": message})
+
+    @property
+    def status(self):
+        if any(i["kind"] == "blocked" for i in self.items):
+            return "blocked"
+        return "needs_input" if self.items else "ok"
+
+
+# --- reading ---------------------------------------------------------------
+
+def load_docs(path):
+    """Read documents as the settings store returns them: {id: {data, version}}.
+
+    Accepts the JSON-lines file of a store read, one JSON object, a JSON list,
+    or a bare document body.
+    """
+    text = Path(path).read_text(encoding="utf-8").strip()
+    if not text:
+        return {}
+    try:
+        parsed = json.loads(text)
+        rows = parsed if isinstance(parsed, list) else [parsed]
+    except json.JSONDecodeError:
+        rows = [json.loads(line) for line in text.splitlines() if line.strip()]
+    docs = {}
+    for n, row in enumerate(rows):
+        if not isinstance(row, dict) or row.get("exists") is False:
+            continue
+        if isinstance(row.get("data"), dict):
+            docs[str(row.get("id", n))] = {"data": row["data"], "version": row.get("version")}
+        else:
+            docs[str(n)] = {"data": row, "version": None}
+    return docs
+
+
+def clean(value):
+    """Page text to a plain single-line string; '-' and empty become None."""
+    if value is None:
+        return None
+    text = "".join(c if c.isprintable() else " " for c in str(value))
+    text = " ".join(text.split())
+    return None if text in ("", "-", "–", "—") else text
+
+
+def parse_money(value):
+    """'€ 1.234,56', '19,50', '19.50' or 19.5 to Decimal. Ambiguous input raises."""
+    text = str(value).replace("€", "").replace("EUR", "").replace("\u00a0", "").replace(" ", "")
+    if "," in text:
+        if not re.fullmatch(r"(\d{1,3}(\.\d{3})+|\d+),\d{1,2}", text):
+            raise ValueError(value)
+        text = text.replace(".", "").replace(",", ".")
+    elif not re.fullmatch(r"\d+(\.\d{1,2})?", text):
+        raise ValueError(value)  # '1.234' could be 1234 or 1.234
+    return Decimal(text).quantize(CENT)
+
+
+def parse_date(value):
+    text = str(value).strip()
+    if not re.fullmatch(r"\d{2}-\d{2}-\d{4}", text):
+        raise ValueError(value)
+    return dt.datetime.strptime(text, "%d-%m-%Y").date()
+
+
+def parse_rate(value):
+    rate = Decimal(str(value).replace("%", "").replace(",", ".").strip())
+    if not rate.is_finite():
+        raise InvalidOperation
+    return rate
+
+
+def fmt_date(value):
+    return value.strftime("%d-%m-%Y")
+
+
+def today_amsterdam(now=None):
+    """Today in Europe/Amsterdam, also on systems without a time zone database."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    try:
+        from zoneinfo import ZoneInfo
+        return now.astimezone(ZoneInfo("Europe/Amsterdam")).date()
+    except Exception:
+        def last_sunday(month):
+            day = dt.datetime(now.year, month, 31, 1, tzinfo=dt.timezone.utc)
+            return day - dt.timedelta(days=(day.weekday() + 1) % 7)
+        summer = last_sunday(3) <= now < last_sunday(10)
+        return (now + dt.timedelta(hours=2 if summer else 1)).date()
+
+
+# --- formatting ------------------------------------------------------------
+
+def fmt_eur(amount, places=2):
+    text = f"{amount:,.{places}f}"
+    return "€\u00a0" + text.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def fmt_unit(net, quantity):
+    """Unit price that multiplies back to the line amount: 2 decimals, else 4."""
+    unit = net / quantity
+    if unit == unit.quantize(CENT):
+        return fmt_eur(unit)
+    return fmt_eur(unit.quantize(Decimal("0.0001"), ROUND_HALF_UP), 4)
+
+
+def fmt_rate(rate):
+    return f"{rate.normalize():f}".replace(".", ",") + "%"
+
+
+# --- seller profile --------------------------------------------------------
+
+def valid_vat_checksum(vat_id):
+    """Dutch btw-id check: mod 97 (since 2020) or the older eleven test."""
+    digits = "".join(str(int(c, 36)) for c in vat_id)
+    if int(digits) % 97 == 1:
+        return True
+    nine = vat_id[2:11]
+    return sum(int(d) * w for d, w in zip(nine, range(9, 1, -1))) % 11 == int(nine[8]) % 11
+
+
+def check_profile(profile, issues):
+    """Return the seller block for the template; missing legal fields block."""
+    p = {k: clean(profile.get(k)) for k in (
+        "legal_name", "trade_name", "street", "postcode", "city", "country",
+        "email", "phone", "website", "kvk", "vat_id", "accent_color")}
+    footer = "\n".join(" ".join(line.split()) for line in
+                       str(profile.get("footer_text") or "").strip().splitlines())
+
+    labels = {"legal_name": "yasal ad", "street": "sokak ve numara", "postcode": "posta kodu",
+              "city": "şehir", "kvk": "KVK numarası", "vat_id": "BTW kimlik numarası"}
+    missing = [label for key, label in labels.items() if not p[key]]
+    if not p["email"] and not p["phone"]:
+        missing.append("e-posta veya telefon")
+    if missing:
+        issues.block("seller_incomplete", "Ayarlarda eksik satıcı bilgisi: " + ", ".join(missing)
+                     + ". Ayarlar sayfasında doldurulmalı.")
+
+    if p["street"] and re.match(r"(postbus|p\.?\s?o\.?\s?box|antwoordnummer)\b", p["street"], re.I):
+        issues.block("seller_po_box", "Faturada fiili adres olmalı, yalnızca posta kutusu yetmez.")
+    if p["kvk"]:
+        p["kvk"] = re.sub(r"[\s.]", "", p["kvk"])
+        if not re.fullmatch(r"\d{8}", p["kvk"]):
+            issues.block("seller_kvk", "KVK numarası 8 rakam olmalı.")
+    if p["vat_id"]:
+        p["vat_id"] = re.sub(r"[\s.\-]", "", p["vat_id"]).upper()
+        if not re.fullmatch(r"NL\d{9}B\d{2}", p["vat_id"]):
+            issues.block("seller_vat_id", "BTW kimlik numarası NL123456789B01 biçiminde olmalı.")
+        elif not valid_vat_checksum(p["vat_id"]):
+            issues.warn("seller_vat_checksum", "BTW kimlik numarasının kontrol hanesi tutmuyor. "
+                        "Yazım hatası olabilir, kullanıcıya kontrol ettir.")
+    for text in (footer, p["website"], p["trade_name"], p["legal_name"]):
+        if text and render.find_iban(text):
+            issues.block("iban", "bol.com faturada banka hesap numarası istemiyor. "
+                         "Ayarlardaki metinlerden IBAN çıkarılmalı.")
+            break
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", p["accent_color"] or ""):
+        p["accent_color"] = "#1a1a1a"
+
+    country = (p["country"] or "NL").upper()
+    return {
+        "legal_name": p["legal_name"] or "", "trade_name": p["trade_name"] or "",
+        "display_name": p["trade_name"] or p["legal_name"] or "",
+        "street": p["street"] or "", "postcode": p["postcode"] or "", "city": p["city"] or "",
+        "country": COUNTRY_NAMES.get(country, country),
+        "email": p["email"] or "", "phone": p["phone"] or "", "website": p["website"] or "",
+        "kvk": p["kvk"] or "", "vat_id": p["vat_id"] or "",
+        "footer_lines": footer.splitlines(), "accent_color": p["accent_color"], "logo": "",
+    }
+
+
+def select_profile(profiles, bol_account, profile_id, issues):
+    """Pick by explicit id, else by the account name on the page. Never guess."""
+    if not profiles:
+        issues.block("no_profile", "Ayarlarda satıcı profili yok. Önce ayarlar sayfası doldurulmalı.")
+        return None
+    if profile_id:
+        if profile_id in profiles:
+            return profile_id
+        issues.block("unknown_profile", f"'{profile_id}' adlı profil yok. Mevcut: {', '.join(profiles)}.")
+        return None
+
+    def fold(text):
+        return (clean(text) or "").casefold()
+    hits = [i for i, d in profiles.items()
+            if fold(bol_account) and fold(d["data"].get("bol_account_name")) == fold(bol_account)]
+    if len(hits) == 1:
+        return hits[0]
+    options = "; ".join(f"{i} = {clean(d['data'].get('legal_name')) or '(adsız)'}" for i, d in profiles.items())
+    issues.ask("profile", f"Sayfadaki hesap adı ('{clean(bol_account) or 'okunamadı'}') tek bir profille "
+               f"eşleşmiyor. Hangi satıcı profili kullanılsın? {options}", "--profile-id <id>")
+    return None
+
+
+# --- request ---------------------------------------------------------------
+
+def read_request(raw, issues):
+    """Page fields to typed values. Unreadable fields become one question."""
+    bad = []
+
+    def take(key, parse=clean, required=True, source=raw, label=None):
+        value = clean(source.get(key))
+        if value is None:
+            if required:
+                bad.append(label or key)
+            return None
+        try:
+            return parse(value)
+        except (ValueError, InvalidOperation):
+            bad.append(f"{label or key} ('{value}')")
+            return None
+
+    r = {
+        "order_number": take("order_number"),
+        "order_date": take("order_date", parse_date),
+        "total": take("total_incl", parse_money),
+        "bol_account": take("bol_account", required=False),
+        "name": take("customer_name"), "street": take("customer_street"),
+        "postcode_city": take("customer_postcode_city"),
+        "extra_lines": [c for c in map(clean, raw.get("customer_extra_lines") or []) if c],
+        "country": take("customer_country"),
+        "kvk": take("customer_kvk", required=False), "vat": take("customer_vat", required=False),
+        "lines": [],
+    }
+    if r["order_number"] and not re.fullmatch(r"[A-Za-z0-9_-]{4,40}", r["order_number"]):
+        bad.append(f"order_number ('{r['order_number']}')")
+    if r["country"]:
+        r["country"] = COUNTRY_ALIASES.get(r["country"].upper(), r["country"].upper())
+        if not re.fullmatch(r"[A-Z]{2}", r["country"]):
+            bad.append(f"customer_country ('{r['country']}')")
+    if r["vat"]:
+        r["vat"] = re.sub(r"[\s.\-]", "", r["vat"]).upper()
+
+    if not raw.get("lines"):
+        bad.append("lines")
+    for n, item in enumerate(raw.get("lines") or [], 1):
+        def quantity(text):
+            if not re.fullmatch(r"[1-9]\d{0,5}", text):
+                raise ValueError(text)
+            return int(text)
+        r["lines"].append({
+            "title": take("title", source=item, label=f"satır {n} title"),
+            "ean": take("ean", source=item, required=False) or "",
+            "quantity": take("quantity", quantity, source=item, label=f"satır {n} quantity"),
+            "unit": take("unit_incl", parse_money, source=item, label=f"satır {n} unit_incl"),
+            "gross": take("total_incl", parse_money, source=item, label=f"satır {n} total_incl"),
+        })
+    if bad:
+        issues.ask("unreadable", "Sayfadan okunamayan veya geçersiz alanlar: " + ", ".join(bad)
+                   + ". Tahmin etme; sayfayı yeniden oku ya da kullanıcıya sor.", "request.json")
+        return r, False
+
+    for n, line in enumerate(r["lines"], 1):
+        if line["unit"] * line["quantity"] != line["gross"]:
+            issues.block("line_total", f"Satır {n}: {line['quantity']} x {fmt_eur(line['unit'])} = "
+                         f"{fmt_eur(line['unit'] * line['quantity'])}, sayfada {fmt_eur(line['gross'])} yazıyor.")
+    total = sum(line["gross"] for line in r["lines"])
+    if total != r["total"]:
+        issues.block("order_total", f"Satırların toplamı {fmt_eur(total)}, sipariş toplamı {fmt_eur(r['total'])}. "
+                     "Fark kullanıcıya gösterilmeli.")
+    if r["total"] <= 0:
+        issues.block("zero_total", "Sipariş toplamı sıfır. Bu durum için otomatik fatura üretilmiyor.")
+    return r, True
+
+
+def check_customer_country(r, has_rate_override, confirmed, issues):
+    """Cases where Dutch VAT is not self-evident. Returns True for NL rates."""
+    vat_country = r["vat"][:2] if r["vat"] and r["vat"][:2].isalpha() else None
+    if r["country"] == "BE" and r["vat"]:
+        issues.block("be_peppol", "Müşteri Belçikalı ve BTW numarası var. 1 Ocak 2026'dan beri bu müşterilere "
+                     "Peppol e-fatura gerekebiliyor, PDF üretilmedi ve numara harcanmadı. Muhasebe programından "
+                     "ya da bir Peppol erişim noktasından gönderilmeli.")
+        return False
+    foreign_vat = r["vat"] and (r["country"] != "NL" or (vat_country and vat_country != "NL"))
+    if foreign_vat and "foreign_vat" not in confirmed:
+        issues.ask("foreign_vat", f"Müşterinin yabancı BTW kaydı olabilir (ülke {r['country']}, BTW no {r['vat']}). "
+                   "Topluluk içi teslimat (%0) söz konusuysa bu eklenti fatura üretmez; muhasebeciye danışılmalı. "
+                   "Yalnızca kullanıcı BTW'li normal fatura istediğini açıkça söylerse devam et.",
+                   "--confirm foreign_vat --vat-rate <oran>")
+    elif r["country"] != "NL" and not has_rate_override:
+        issues.ask("foreign_rate", f"Müşteri ülkesi {r['country']}. Hangi BTW oranı uygulanmalı? "
+                   "(Uzaktan satışta/OSS genelde müşteri ülkesinin oranı geçerlidir.)", "--vat-rate <oran>")
+    return r["country"] == "NL"
+
+
+def assign_rates(r, profile, overrides, domestic, issues):
+    """Rate per line: explicit override, then EAN exception, then the default."""
+    per_ean = {str(k).strip(): v for k, v in (profile.get("vat_overrides") or {}).items()}
+    default = profile.get("default_vat_rate")
+    for line in r["lines"]:
+        chosen = next((v for v in (overrides.get(line["ean"]), overrides.get(None),
+                                   per_ean.get(line["ean"]), default) if v not in (None, "")), None)
+        try:
+            rate = parse_rate(chosen)
+        except (InvalidOperation, ValueError):
+            issues.block("vat_rate", "Ayarlarda geçerli bir varsayılan BTW oranı yok.")
+            return False
+        if rate == 0:
+            issues.block("vat_zero", "%0 BTW'li fatura özel açıklama gerektirir ve bu eklentide desteklenmiyor.")
+            return False
+        if domestic and rate not in NL_RATES:
+            issues.block("vat_rate", f"Hollanda için BTW oranı 9 veya 21 olmalı, {fmt_rate(rate)} verildi.")
+            return False
+        if not 0 < rate <= MAX_FOREIGN_RATE:
+            issues.block("vat_rate", f"BTW oranı geçersiz: {fmt_rate(rate)}.")
+            return False
+        line["rate"] = rate
+    return True
+
+
+def split_vat(lines):
+    """Add `net` to each line; return groups per rate. Prices include VAT.
+
+    The group amount is leading. A rounding difference between the group and
+    its lines goes to the largest line, so every column adds up to the cent.
+    """
+    groups = []
+    for rate in sorted({line["rate"] for line in lines}, reverse=True):
+        members = [line for line in lines if line["rate"] == rate]
+        divisor = 1 + rate / 100
+        gross = sum(line["gross"] for line in members)
+        net = (gross / divisor).quantize(CENT, ROUND_HALF_UP)
+        for line in members:
+            line["net"] = (line["gross"] / divisor).quantize(CENT, ROUND_HALF_UP)
+        largest = max(members, key=lambda line: line["gross"])
+        largest["net"] += net - sum(line["net"] for line in members)
+        groups.append({"rate": rate, "net": net, "vat": gross - net, "gross": gross})
+    return groups
+
+
+# --- numbering -------------------------------------------------------------
+
+def format_number(counter):
+    prefix = str(counter.get("prefix") or "")
+    if not re.fullmatch(r"[A-Za-z0-9._-]{0,20}", prefix):
+        raise ValueError("önekte yalnızca harf, rakam, nokta, tire ve alt çizgi olabilir")
+    nxt, padding = counter.get("next"), counter.get("padding", 4)
+    if type(nxt) is not int or nxt < 1:
+        raise ValueError("sıradaki numara 1 veya daha büyük bir tam sayı olmalı")
+    if type(padding) is not int or not 1 <= padding <= 10:
+        raise ValueError("hane sayısı 1 ile 10 arasında olmalı")
+    return f"{prefix}{nxt:0{padding}d}"
+
+
+def plan_number(r, profile_id, profile, counters, existing, delivery, today, confirmed, issues):
+    """Number, invoice date and the exact store writes that reserve them.
+
+    `numbers/<number>` is created without a version, which the store refuses
+    when the document exists. That makes a duplicate number impossible, also
+    when somebody lowers the counter by hand.
+    """
+    path = f"invoices/{r['order_number']}"
+    created = {"op": "update", "path": path, "data": {"status": "created"}}
+
+    if existing:
+        old = existing["data"]
+        try:
+            invoice_date = parse_date(old["invoice_date"])
+            old_total = Decimal(str(old["total_incl"])).quantize(CENT)
+            number, version, done = old["invoice_number"], existing["version"], old["status"] == "created"
+        except (KeyError, ValueError, InvalidOperation):
+            issues.block("bad_record", f"{path} kaydı eksik veya bozuk. Ayarlar sayfasından kontrol edilmeli.")
+            return None
+        if version is None:
+            issues.block("no_version", f"{path} kaydının sürümü verilmedi. Kaydı sürümüyle birlikte yeniden oku.")
+            return None
+        if done and old_total != r["total"] and "total_changed" not in confirmed:
+            issues.ask("total_changed", f"Bu sipariş için {number} numaralı fatura {fmt_eur(old_total)} tutarla "
+                       f"zaten oluşturulmuş, sayfada şimdi {fmt_eur(r['total'])} yazıyor. İlk fatura gönderildiyse "
+                       "düzeltme için creditfactuur gerekir. Aynı numarayla yeniden üretilsin mi?",
+                       "--confirm total_changed")
+            return None
+        changes = {k: v for k, v in (("delivery_date", fmt_date(delivery)), ("total_incl", float(r["total"])))
+                   if old.get(k) != v}
+        reserve = [{"op": "update", "path": path, "ifVersion": version, "data": changes}] if changes else []
+        finish = [] if done else [{**created, "ifVersion": version + len(reserve)}]
+        return {"number": number, "invoice_date": invoice_date, "reused": True,
+                "reserve_ops": reserve, "created_ops": finish}
+
+    counter_id = clean(profile.get("counter_id")) or "main"
+    counter = counters.get(counter_id)
+    if not counter:
+        issues.block("no_counter", f"'{counter_id}' sayacı yok. Ayarlar sayfasında numara biçimi kaydedilmeli.")
+        return None
+    if counter["version"] is None:
+        issues.block("no_version", "Sayacın sürümü verilmedi. Sayacı sürümüyle birlikte yeniden oku.")
+        return None
+    try:
+        number = format_number(counter["data"])
+    except ValueError as error:
+        issues.block("bad_counter", f"Sayaç ayarı geçersiz: {error}.")
+        return None
+    prefix, seq = str(counter["data"].get("prefix") or ""), counter["data"]["next"]
+    year = re.search(r"(?<!\d)20\d\d(?!\d)", prefix)
+    if year and int(year[0]) != today.year and "year_prefix" not in confirmed:
+        issues.ask("year_prefix", f"Numara öneki '{prefix}', fatura tarihi ise {today.year}. Yeni yıl için ayarlar "
+                   "sayfasında önek ve sıradaki numara değiştirilsin mi, yoksa bu seriyle devam mı?",
+                   "ayarlar sayfası ya da --confirm year_prefix")
+        return None
+    return {
+        "number": number, "invoice_date": today, "reused": False,
+        "reserve_ops": [
+            {"op": "update", "path": f"counters/{counter_id}", "ifVersion": counter["version"],
+             "data": {"next": seq + 1}},
+            {"op": "set", "path": path, "data": {
+                "invoice_number": number, "invoice_date": fmt_date(today), "delivery_date": fmt_date(delivery),
+                "total_incl": float(r["total"]), "status": "reserved", "profile_id": profile_id}},
+            {"op": "set", "path": f"numbers/{number}", "data": {
+                "prefix": prefix, "seq": seq, "order_number": r["order_number"]}},
+        ],
+        "created_ops": [{**created, "ifVersion": 1}],
+    }
+
+
+# --- plan ------------------------------------------------------------------
+
+def build_context(r, seller, groups, number, invoice_date, delivery, preview):
+    """Everything the template may print, already formatted as Dutch text."""
+    return {
+        "invoice": {"number": number, "date": fmt_date(invoice_date), "delivery_date": fmt_date(delivery),
+                    "order_number": r["order_number"], "order_date": fmt_date(r["order_date"]),
+                    "preview": preview},
+        "seller": seller,
+        "customer": {"name": r["name"], "extra_lines": r["extra_lines"], "street": r["street"],
+                     "postcode_city": r["postcode_city"],
+                     "country": "" if r["country"] == "NL" else COUNTRY_NAMES.get(r["country"], r["country"]),
+                     "kvk": r["kvk"] or "", "vat_id": r["vat"] or ""},
+        "lines": [{"title": l["title"], "ean": l["ean"], "quantity": str(l["quantity"]),
+                   "unit_net": fmt_unit(l["net"], l["quantity"]), "vat_rate": fmt_rate(l["rate"]),
+                   "net": fmt_eur(l["net"]), "gross": fmt_eur(l["gross"])} for l in r["lines"]],
+        "vat_groups": [{"rate": fmt_rate(g["rate"]), "net": fmt_eur(g["net"]), "vat": fmt_eur(g["vat"]),
+                        "gross": fmt_eur(g["gross"])} for g in groups],
+        "totals": {"net": fmt_eur(sum(g["net"] for g in groups)), "vat": fmt_eur(sum(g["vat"] for g in groups)),
+                   "gross": fmt_eur(sum(g["gross"] for g in groups))},
+    }
+
+
+def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_date=None, vat_rates=None,
+            confirmed=(), preview=False, template=None, today=None, check_engine=True):
+    """Run every check. Returns (result for the skill, plan for render.py or None)."""
+    issues, today = Issues(), today or today_amsterdam()
+    r, readable = read_request(request, issues)
+
+    if existing and not profile_id:
+        profile_id = existing["data"].get("profile_id")
+    chosen = select_profile(profiles, r["bol_account"], profile_id, issues)
+    if existing and chosen and existing["data"].get("profile_id") not in (None, chosen):
+        issues.block("profile_changed", "Bu siparişin numarası başka bir satıcı profiliyle ayrılmış: "
+                     f"{existing['data']['profile_id']}.")
+    profile = profiles[chosen]["data"] if chosen else {}
+    seller = check_profile(profile, issues) if chosen else None
+
+    delivery = None
+    given = delivery_date or (existing and existing["data"].get("delivery_date"))
+    if not given:
+        issues.ask("delivery_date", "Teslimat tarihi sayfada yok. Ürün ne zaman teslim edildi? "
+                   "Sipariş tarihini sessizce kullanma.", "--delivery-date GG-AA-YYYY")
+    else:
+        try:
+            delivery = parse_date(given)
+            if delivery > today or (r["order_date"] and delivery < r["order_date"]):
+                raise ValueError(given)
+        except ValueError:
+            delivery = None
+            issues.ask("delivery_date", f"Teslimat tarihi geçersiz: '{given}'. GG-AA-YYYY biçiminde, sipariş "
+                       "tarihinden önce ve bugünden sonra olmamalı.", "--delivery-date GG-AA-YYYY")
+
+    groups = None
+    if readable:
+        domestic = check_customer_country(r, bool(vat_rates), confirmed, issues)
+        if chosen and assign_rates(r, profile, vat_rates or {}, domestic, issues):
+            groups = split_vat(r["lines"])
+        if r["country"] == "NL" and not re.match(r"\d{4} ?[A-Za-z]{2} \S", r["postcode_city"]):
+            issues.warn("postcode", f"Müşteri posta kodu alışılmadık: '{r['postcode_city']}'. Sayfayla karşılaştır.")
+    if check_engine and not render.find_engine():
+        issues.block("no_pdf_engine", render.NO_ENGINE)
+
+    numbering = None
+    if issues.status == "ok":
+        if preview:
+            numbering = {"number": PREVIEW_NUMBER, "invoice_date": today, "reused": False,
+                         "reserve_ops": [], "created_ops": []}
+        else:
+            numbering = plan_number(r, chosen, profile, counters, existing, delivery, today,
+                                    set(confirmed), issues)
+    plan = None
+    if numbering:
+        context = build_context(r, seller, groups, numbering["number"], numbering["invoice_date"], delivery, preview)
+        logo_asset = clean(profile.get("logo_asset"))
+        name = PREVIEW_NUMBER if preview else f"Factuur-{numbering['number']}"
+        plan = {"context": context, "logo_asset": logo_asset, "filename": f"{name}-{r['order_number']}.pdf"}
+        try:
+            render.build_html(context, template)
+        except render.TemplateProblem as error:
+            issues.block("template", f"Fatura şablonu kullanılamıyor: {error}")
+            plan = None
+        month = delivery.month % 12 + 1
+        deadline = dt.date(delivery.year + (delivery.month == 12), month, 15)
+        if numbering["invoice_date"] > deadline:
+            issues.warn("late", f"Yasal son tarih {fmt_date(deadline)} idi (teslimattan sonraki ayın 15'i).")
+
+    result = {"status": issues.status, "issues": issues.items, "warnings": issues.warnings}
+    if plan:
+        result.update({
+            "invoice_number": numbering["number"], "reused_number": numbering["reused"],
+            "profile_id": chosen, "logo_asset": plan["logo_asset"], "filename": plan["filename"],
+            "summary": {"customer": r["name"], "lines": plan["context"]["lines"],
+                        "vat_groups": plan["context"]["vat_groups"], "totals": plan["context"]["totals"],
+                        "invoice_date": plan["context"]["invoice"]["date"], "delivery_date": fmt_date(delivery)},
+            "reserve_ops": numbering["reserve_ops"], "created_ops": numbering["created_ops"],
+        })
+    return result, plan
+
+
+SAMPLE_PROFILE = {
+    "bol_account_name": "Voorbeeldwinkel", "legal_name": "Voorbeeld Handel B.V.", "trade_name": "Voorbeeldwinkel",
+    "street": "Voorbeeldstraat 1", "postcode": "1234 AB", "city": "Amsterdam", "country": "NL",
+    "email": "info@voorbeeld.example", "phone": "", "website": "", "kvk": "12345678", "vat_id": "NL123456789B13",
+    "accent_color": "#1a1a1a", "footer_text": "", "default_vat_rate": 21,
+    "vat_overrides": {"8700000000028": 9}, "counter_id": "main",
+}
+SAMPLE_REQUEST = {
+    "order_number": "C000TEST01", "order_date": "13-10-2026", "total_incl": "51.35",
+    "customer_kvk": "87654321", "customer_vat": None, "customer_name": "Test Klant",
+    "customer_street": "Klantweg 25", "customer_postcode_city": "5678 CD Utrecht", "customer_country": "NL",
+    "bol_account": "Voorbeeldwinkel",
+    "lines": [
+        {"title": "Voorbeeldproduct met 21% btw", "ean": "8700000000011", "quantity": 2,
+         "unit_incl": "19.50", "total_incl": "39.00"},
+        {"title": "Voorbeeldproduct met 9% btw", "ean": "8700000000028", "quantity": 1,
+         "unit_incl": "12.35", "total_incl": "12.35"},
+    ],
+}
+
+
+def sample_context():
+    """Made-up invoice for template checks and the preview on the settings page."""
+    counters = {"main": {"data": {"prefix": "2026-", "next": 1, "padding": 4}, "version": 1}}
+    result, plan = prepare(SAMPLE_REQUEST, {"main": {"data": SAMPLE_PROFILE, "version": 1}}, counters, None,
+                           delivery_date="15-10-2026", today=dt.date(2026, 10, 16), check_engine=False)
+    if not plan:
+        raise RuntimeError(result["issues"])
+    return plan["context"]
+
+
+# --- command line ----------------------------------------------------------
+
+def parse_rate_args(values):
+    """'21' applies to every line, '<EAN>=9' to one product."""
+    rates = {}
+    for value in values or []:
+        ean, _, rate = value.rpartition("=")
+        rates[ean.strip() or None] = parse_rate(rate)
+    return rates
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("prepare", help="validate a request and plan its invoice number")
+    p.add_argument("--request", required=True, help="JSON with the fields read from the page")
+    p.add_argument("--profiles", required=True, help="documents of the `profiles` collection")
+    p.add_argument("--counters", help="documents of the `counters` collection (not needed with --preview)")
+    p.add_argument("--existing", required=True, help="document invoices/<order number>, or 'none' if it does not exist")
+    p.add_argument("--profile-id")
+    p.add_argument("--delivery-date", help="DD-MM-YYYY, as the user gave it")
+    p.add_argument("--vat-rate", action="append", help="21 for all lines, or <EAN>=9; repeatable")
+    p.add_argument("--confirm", action="append", default=[], choices=["foreign_vat", "year_prefix", "total_changed"])
+    p.add_argument("--template", help="custom template: HTML file or store document")
+    p.add_argument("--preview", action="store_true", help="draft without a number; writes nothing")
+    p.add_argument("--out", required=True, help="where to write the plan for render.py")
+    c = sub.add_parser("check-profile", help="validate seller profiles")
+    c.add_argument("--profiles", required=True)
+    args = parser.parse_args(argv)
+
+    try:
+        profiles = load_docs(args.profiles)
+        if args.command == "check-profile":
+            report = {}
+            for key, doc in profiles.items():
+                issues = Issues()
+                check_profile(doc["data"], issues)
+                report[key] = {"status": issues.status, "issues": issues.items, "warnings": issues.warnings}
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0 if report and all(v["status"] == "ok" for v in report.values()) else 2
+        if not args.preview and not args.counters:
+            parser.error("--counters is required unless --preview is given")
+        existing = None
+        if args.existing != "none":
+            existing = next(iter(load_docs(args.existing).values()), None)
+        result, plan = prepare(
+            json.loads(Path(args.request).read_text(encoding="utf-8")), profiles,
+            load_docs(args.counters) if args.counters else {}, None if args.preview else existing,
+            profile_id=args.profile_id, delivery_date=args.delivery_date, vat_rates=parse_rate_args(args.vat_rate),
+            confirmed=args.confirm, preview=args.preview,
+            template=render.load_template(args.template) if args.template else None)
+    except (OSError, json.JSONDecodeError, InvalidOperation, render.TemplateProblem) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    if plan:
+        Path(args.out).write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+    else:
+        Path(args.out).unlink(missing_ok=True)  # never leave an older plan behind
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if plan else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

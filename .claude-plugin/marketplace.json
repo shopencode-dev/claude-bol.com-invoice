@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "shopencode",
+  "description": "Claude plugins for bol.com sellers by Shopencode.",
+  "owner": { "name": "Shopencode" },
+  "plugins": [
+    {
+      "name": "bol-factuur",
+      "source": "./bol-factuur",
+      "description": "Makes a Dutch PDF invoice from an open bol.com invoice request, with your own seller details, logo, number series and HTML template.",
+      "category": "productivity"
+    }
+  ]
+}

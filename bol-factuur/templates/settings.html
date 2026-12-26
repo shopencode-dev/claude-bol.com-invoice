@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>bol-factuur ayarlar</title>
+<meta name="bol-factuur-version" content="__VERSION__">
+<meta name="claude:search" content="Settings page of the bol-factuur plugin, which makes Dutch PDF invoices for bol.com orders. The owner fills in seller details, uploads a logo, sets the invoice number series and VAT rates, and edits the HTML invoice template beside a live A4 preview. White form with a green preview panel. Also: fatura ayarları, factuur instellingen, invoice settings.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#fff, #04140d); --ink: light-dark(#0c0c0c, #eefaf4); --soft: light-dark(#5a5f5c, #9db5a9);
+    --line: light-dark(#cfd6d2, #24443a); --field: light-dark(#fff, #0a2018); --green: light-dark(#00a86b, #00623f); --pink: light-dark(#ffd6e0, #4a1c2a);
+    --on-pink: light-dark(#0c0c0c, #ffe9ef); --act: light-dark(#0c0c0c, #eefaf4); --on-act: light-dark(#fff, #04140d); --bad: light-dark(#b3001e, #ff9aa8); }
+  :root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+  * { box-sizing: border-box; min-width: 0 }
+  [hidden] { display: none !important }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Schibsted Grotesk", system-ui, sans-serif; overflow-x: clip }
+  h1 { margin: 0; font-size: clamp(32px, 4vw, 44px); line-height: 1.05; font-weight: 800; letter-spacing: -.02em }
+  h2 { margin: 0 0 4px; font-size: 23px; line-height: 1.2; font-weight: 800 }
+  p { margin: 0 } section > p { color: var(--soft); max-width: 62ch } .numbers > p { color: inherit }
+  main { display: grid }
+  .form > * { padding: 32px max(5vw, 16px) }
+  .form > header { padding-bottom: 8px }
+  #ready { margin-top: 12px; font-weight: 500 }
+  .paper { background: var(--green); padding: 24px max(5vw, 16px); display: grid; justify-items: center; align-content: start; order: -1 }
+  .sheet { width: min(100%, 720px); height: 340px; overflow: auto; background: #fff; box-shadow: 0 10px 0 -4px rgb(0 0 0 / .18) }
+  .sheet div { overflow: hidden }
+  iframe { display: block; border: 0; width: 794px; height: 1123px; transform-origin: 0 0; background: #fff }
+  .paper p { width: min(100%, 720px); padding-top: 12px; font-size: 14px; color: light-dark(#00180f, #d8f5e8) }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; margin-top: 18px }
+  .wide { grid-column: 1 / -1 }
+  label, .label { display: block; font-weight: 500 }
+  label small, .label small { display: block; font-size: 14px; font-weight: 400; color: var(--soft) } .numbers small { color: inherit }
+  input, select, textarea { width: 100%; min-height: 46px; margin-top: 5px; padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-weight: 400 }
+  .numbers input, .numbers select { border-color: transparent }
+  input[type=color] { padding: 5px; width: 84px } input[type=file] { padding: 8px }
+  input[aria-invalid=true] { border-color: var(--bad) }
+  .err { min-height: 0; font-size: 14px; color: var(--bad); font-weight: 500 }
+  textarea { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; min-height: 340px; white-space: pre; overflow: auto; resize: vertical; tab-size: 2 }
+  #footer_text { font: inherit; min-height: 78px; white-space: pre-wrap }
+  button { min-height: 44px; padding: 8px 18px; border: 1.5px solid var(--act); border-radius: 6px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer }
+  .numbers button { color: inherit; border-color: currentColor }
+  button.go { background: var(--act); color: var(--on-act) } button:disabled { opacity: .45; cursor: default }
+  button[aria-pressed=true] { background: var(--act); color: var(--on-act) }
+  :focus-visible { outline: 3px solid var(--green); outline-offset: 2px }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px }
+  .numbers { background: var(--pink); color: var(--on-pink) }
+  #sample { font-size: clamp(34px, 6vw, 56px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; overflow-wrap: anywhere; margin-top: 14px; max-width: none }
+  .logo { display: flex; align-items: center; justify-content: center; min-height: 104px; margin-top: 8px; padding: 14px; border: 1.5px dashed var(--line); border-radius: 6px; background: #fff; color: #444; text-align: center }
+  .logo img { max-width: 100%; max-height: 90px }
+  .ean { display: grid; grid-template-columns: minmax(0, 1fr) 92px auto; gap: 8px; align-items: end }
+  dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 16px; font-size: 15px } dt { font-family: ui-monospace, Menlo, monospace; font-size: 13.5px; overflow-wrap: anywhere } dd { margin: 0; color: var(--soft) }
+  summary { cursor: pointer; font-weight: 700; padding: 10px 0 }
+  table { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 15px } th { text-align: left; font-weight: 500; color: var(--soft) } th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line) }
+  .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; background: var(--bg); border-top: 1.5px solid var(--ink); padding-block: 12px !important; z-index: 2 }
+  .bar p { flex: 1 1 200px; font-weight: 500 }
+  @media (min-width: 1000px) {
+    main { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: start }
+    .form > * { padding-inline: clamp(24px, 3.4vw, 56px) }
+    .paper { order: 0; position: sticky; top: 0; height: 100vh; padding: 32px clamp(20px, 2.6vw, 44px) }
+    .sheet { height: auto; max-height: calc(100vh - 118px) }
+  }
+  @media (max-width: 600px) { .stack thead { display: none } .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--line) } .stack td { display: grid; grid-template-columns: 7.5em 1fr; border: 0; padding: 3px 0 } .stack td::before { content: attr(data-l); color: var(--soft) } }
+</style>
+</head>
+<body>
+<main>
+  <div class="form">
+    <header>
+      <h1>bol-factuur ayarlar</h1>
+      <p id="ready" role="status">Kayıtlı ayarlar yükleniyor.</p>
+      <div class="row" id="profiles"></div>
+    </header>
+
+    <section>
+      <h2>Satıcı bilgileri</h2>
+      <p>Hollanda'da faturada zorunlu olan bilgiler. KVK kaydındaki halleriyle yaz.</p>
+      <div class="grid" id="seller"></div>
+    </section>
+
+    <section>
+      <h2>Logo ve görünüm</h2>
+      <div class="grid">
+        <div>
+          <label for="logo_file">Logo<small>PNG, JPG veya SVG. Faturada en fazla 60 x 25 mm.</small></label>
+          <div class="logo" id="logo_box">Logo yok, ticari ad yazılır</div>
+          <input type="file" id="logo_file" accept="image/png,image/jpeg,image/svg+xml,.svg">
+          <p class="err" id="logo_err"></p>
+          <button type="button" id="logo_remove" style="margin-top:8px" hidden>Logoyu kaldır</button>
+        </div>
+        <div>
+          <label for="accent_color">Vurgu rengi<small>Başlık ve çizgilerde kullanılır.</small></label>
+          <input type="color" id="accent_color">
+        </div>
+        <div class="wide">
+          <label for="footer_text">Alt metin<small>İsteğe bağlı, Hollandaca yaz. Örnek: Deze bestelling is via bol betaald. U hoeft niets over te maken.</small></label>
+          <textarea id="footer_text"></textarea>
+          <p class="err" id="footer_text_err"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="numbers">
+      <h2>Sıradaki fatura numarası</h2>
+      <p>Mevcut faturalarınla çakışmayan bir değerle başla. Sonrasını eklenti artırır.</p>
+      <p id="sample"></p>
+      <div class="grid">
+        <div id="series_box" class="wide" hidden><label for="counter_id">Numara serisi<small>Aynı şirketin profilleri tek seriyi paylaşabilir.</small></label><select id="counter_id"></select></div>
+        <div><label for="prefix">Önek</label><input id="prefix" maxlength="20" autocomplete="off"></div>
+        <div><label for="next">Sıradaki sayı</label><input id="next" type="number" min="1" step="1" inputmode="numeric"></div>
+        <div><label for="padding">Hane sayısı</label><input id="padding" type="number" min="1" max="10" step="1" inputmode="numeric"></div>
+      </div>
+      <p class="err" id="counter_err" role="alert" style="padding-top:8px"></p>
+    </section>
+
+    <section>
+      <h2>BTW oranları</h2>
+      <p>Fiyatlar BTW dahil okunur. Farklı oranlı ürünleri EAN ile ekle.</p>
+      <div class="grid">
+        <div><label for="default_vat_rate">Varsayılan oran</label><select id="default_vat_rate"><option value="21">%21</option><option value="9">%9</option></select></div>
+      </div>
+      <div id="eans" class="grid" style="grid-template-columns:minmax(0,1fr)"></div>
+      <div class="row"><button type="button" id="ean_add">Ürün istisnası ekle</button></div>
+    </section>
+
+    <section>
+      <h2>Fatura şablonu</h2>
+      <p>HTML ve CSS'i burada değiştir, önizleme hemen güncellenir. Zorunlu bir alan silinirse şablon kaydedilmez.</p>
+      <details id="template_box">
+        <summary>Şablonu düzenle</summary>
+        <label for="template" style="padding-top:8px">HTML<small id="template_state"></small></label>
+        <textarea id="template" spellcheck="false" wrap="off"></textarea>
+        <p class="err" id="template_err" role="alert"></p>
+        <div class="row"><button type="button" id="template_reset">Varsayılan şablona dön</button></div>
+        <details>
+          <summary>Kullanılabilir alanlar</summary>
+          <p style="padding-bottom:10px">Jinja2 söz dizimi: <code>{{ alan }}</code>, <code>{% if alan %}</code>, <code>{% for line in lines %}</code>. Dışarıdan font veya görsel yüklenmez.</p>
+          <dl id="vars"></dl>
+        </details>
+      </details>
+    </section>
+
+    <section>
+      <h2>Oluşturulan faturalar</h2>
+      <p id="none">Henüz fatura yok. bol.com'da bir fatura talebi açıp Claude'a "fatura oluştur" de.</p>
+      <table class="stack" id="invoices" hidden><thead><tr><th>Numara</th><th>Sipariş</th><th>Fatura tarihi</th><th>Toplam</th><th>Durum</th></tr></thead><tbody></tbody></table>
+      <div class="row" id="danger" hidden><button type="button" id="profile_delete">Bu profili sil</button><button type="button" id="profile_delete_yes" hidden>Evet, profili ve logosunu sil</button></div>
+    </section>
+
+    <div class="bar"><p id="state" role="status"></p><button type="button" class="go" id="save" disabled>Kaydet</button></div>
+  </div>
+
+  <aside class="paper" aria-label="Fatura önizlemesi">
+    <div class="sheet" id="sheet"><div><iframe id="preview" sandbox="" title="Fatura önizlemesi"></iframe></div></div>
+    <p id="preview_note">Örnek sipariş ve müşteriyle önizleme. Kendi bilgilerin yazdıkça görünür.</p>
+  </aside>
+</main>
+
+<script type="application/json" id="boot">"__BOOT__"</script>
+<script>
+/* renderer:start */
+// The part of Jinja2 the invoice template needs, for the live preview only.
+// PDFs are made with the real Jinja2; tests compare the two.
+function renderTemplate(source, context) {
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&#34;", "'": "&#39;"})[c]);
+  const truthy = v => Array.isArray(v) ? v.length > 0 : Boolean(v);
+  function lookup(path, scope) {
+    let value = scope;
+    for (const key of path.replace(/\[(\d+)\]/g, ".$1").split(".")) {
+      if (value === null || typeof value !== "object" || !Object.hasOwn(value, key)) throw new Error(`"${path}" diye bir alan yok`);
+      value = value[key];
+    }
+    return value;
+  }
+  function evaluate(text, scope) {
+    const words = text.match(/"[^"]*"|'[^']*'|==|!=|[()]|[\w.[\]]+|\S/g) || [];
+    let at = 0;
+    const value = () => {
+      const w = words[at++];
+      if (w === "(") { const v = any(); if (words[at++] !== ")") throw new Error(`Parantez kapanmamış: ${text}`); return v; }
+      if (w === undefined || !/^["'\w]/.test(w)) throw new Error(`Önizleme bu ifadeyi desteklemiyor: ${text.trim()}`);
+      if (/^["']/.test(w)) return w.slice(1, -1);
+      if (/^\d+$/.test(w)) return Number(w);
+      if (/^(true|false)$/i.test(w)) return w.toLowerCase() === "true";
+      return lookup(w, scope);
+    };
+    const compare = () => { const a = value(); const op = words[at]; if (op !== "==" && op !== "!=") return a; at++; const b = value(); return op === "==" ? a === b : a !== b; };
+    const not = () => words[at] === "not" ? (at++, !truthy(not())) : compare();
+    const all = () => { let v = not(); while (words[at] === "and") { at++; const w = not(); v = truthy(v) ? w : v; } return v; };
+    const any = () => { let v = all(); while (words[at] === "or") { at++; const w = all(); v = truthy(v) ? v : w; } return v; };
+    const result = any();
+    if (at < words.length) throw new Error(`Önizleme bu ifadeyi desteklemiyor: ${text.trim()}`);
+    return result;
+  }
+  const root = {body: []}, open = [root];
+  const top = () => open[open.length - 1];
+  for (const token of source.replace(/\{#[\s\S]*?#\}/g, "").split(/(\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\})/)) {
+    const inner = token.slice(2, -2).replace(/^-|-$/g, "").trim();
+    if (token.startsWith("{{")) top().body.push({print: inner});
+    else if (!token.startsWith("{%")) top().body.push({text: token});
+    else {
+      const [, word, rest] = inner.match(/^(\w+)\s*([\s\S]*)$/) || [];
+      if (word === "if") { const node = {branches: [{test: rest, body: []}]}; top().body.push(node); open.push({node, body: node.branches[0].body}); }
+      else if (word === "elif" || word === "else") {
+        const node = top().node; if (!node?.branches) throw new Error(`{% ${word} %} bir {% if %} içinde değil`);
+        node.branches.push({test: word === "else" ? "true" : rest, body: []}); top().body = node.branches.at(-1).body;
+      } else if (word === "for") {
+        const m = rest.match(/^(\w+)\s+in\s+([\w.[\]]+)$/); if (!m) throw new Error(`Önizleme bu döngüyü desteklemiyor: ${rest}`);
+        const node = {each: m[1], list: m[2], body: []}; top().body.push(node); open.push({node, body: node.body});
+      } else if (word === "endif" || word === "endfor") {
+        const node = open.pop().node; if (!node || Boolean(node.branches) !== (word === "endif")) throw new Error(`{% ${word} %} fazladan ya da yanlış yerde`);
+      } else throw new Error(`Önizleme bu etiketi desteklemiyor: ${inner}`);
+    }
+  }
+  if (open.length > 1) throw new Error("Kapanmamış {% if %} veya {% for %} var");
+  const run = (body, scope) => body.map(n => {
+    if ("text" in n) return n.text;
+    if ("print" in n) return esc(evaluate(n.print, scope));
+    if (n.branches) { const hit = n.branches.find(b => truthy(evaluate(b.test, scope))); return hit ? run(hit.body, scope) : ""; }
+    const list = lookup(n.list, scope);
+    return list.map((item, i) => run(n.body, {...scope, [n.each]: item, loop: {index: i + 1, index0: i, first: i === 0, last: i === list.length - 1, length: list.length}})).join("");
+  }).join("");
+  return run(root.body, context);
+}
+/* renderer:end */
+</script>
+<script>
+{
+const BOOT = JSON.parse(document.getElementById("boot").textContent); // {template, sample, required}
+const $ = id => document.getElementById(id);
+const copy = v => JSON.parse(JSON.stringify(v));
+const stable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
+const same = (a, b) => stable(a ?? null) === stable(b ?? null);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+const FIELDS = [
+  ["bol_account_name", "bol.com hesap adı", "Partner panelinin sağ üstünde yazan ad", "wide"],
+  ["legal_name", "Yasal ad", "Örnek: Voorbeeld Handel B.V."], ["trade_name", "Ticari ad", "Logo yoksa faturanın üstünde yazar"],
+  ["street", "Sokak ve numara", "Fiili adres, posta kutusu yetmez", "wide"], ["postcode", "Posta kodu", "1234 AB"], ["city", "Şehir", "Örnek: Rotterdam"],
+  ["kvk", "KVK numarası", "8 rakam"], ["vat_id", "BTW kimlik numarası", "NL123456789B01 biçiminde"],
+  ["email", "E-posta", "E-posta veya telefon zorunlu"], ["phone", "Telefon", "İsteğe bağlı"], ["website", "Web sitesi", "İsteğe bağlı"], ["country", "Ülke kodu", "NL"],
+];
+const VARS = [["invoice.number", "Fatura numarası"], ["invoice.date", "Fatura tarihi"], ["invoice.delivery_date", "Teslimat tarihi"], ["invoice.order_number", "bol sipariş numarası"], ["invoice.order_date", "Sipariş tarihi"], ["invoice.preview", "Taslaksa doğru"],
+  ["seller.logo", "Logo, img src içinde"], ["seller.accent_color", "Vurgu rengi"], ["seller.display_name", "Ticari ad, yoksa yasal ad"], ["seller.legal_name, trade_name, street, postcode, city, country, email, phone, website, kvk, vat_id", "Satıcı bilgileri"], ["seller.footer_lines", "Alt metnin satırları"],
+  ["customer.name, extra_lines, street, postcode_city, country, kvk, vat_id", "Müşteri. NL müşteride country boştur"], ["lines: title, ean, quantity, unit_net, vat_rate, net, gross", "Ürün satırları"], ["vat_groups: rate, net, vat, gross", "Oran başına BTW"], ["totals.net, totals.vat, totals.gross", "Toplamlar"]];
+const NEW_PROFILE = {bol_account_name: "", legal_name: "", trade_name: "", street: "", postcode: "", city: "", country: "NL", email: "", phone: "", website: "", kvk: "", vat_id: "",
+  logo_asset: null, accent_color: "#1a1a1a", footer_text: "", default_vat_rate: 21, vat_overrides: {}, counter_id: "main"};
+const newCounter = () => ({prefix: new Date().getFullYear() + "-", next: 1, padding: 4});
+
+let db, assets, ready = false, busy = false, active = "main";
+let base = {profiles: {}, counters: {}, templates: {}};            // as stored
+let draft = {profiles: {main: copy(NEW_PROFILE)}, counters: {main: newCounter()}, templates: {}}; // as on screen
+let newLogo = {};                                                  // profile id -> data URL not yet uploaded
+let touched = false;                                               // first save of an empty store needs an edit
+const logoCache = {};
+const P = () => draft.profiles[active], C = () => draft.counters[P().counter_id];
+
+// --- checks (scripts/invoice.py has the final say) ---
+const letters = s => [...s].map(c => parseInt(c, 36)).join("");
+const mod97 = s => [...letters(s)].reduce((n, d) => (n * 10 + +d) % 97, 0);
+function hasIban(text) {
+  if (/\bIBAN\b/i.test(text)) return true;
+  return (text.toUpperCase().match(/\b[A-Z]{2}\d{2}(?:[A-Z0-9]{11,30}|(?: [A-Z0-9]{4}){2,7}(?: [A-Z0-9]{1,4})?)\b/g) || [])
+    .map(m => m.replaceAll(" ", "")).some(m => !/^NL\d{9}B\d\d$/.test(m) && mod97(m.slice(4) + m.slice(0, 4)) === 1);
+}
+function vatChecks(v) {
+  if (mod97(v) === 1) return true;
+  return [...v.slice(2, 10)].reduce((n, d, i) => n + d * (9 - i), 0) % 11 === +v[10];
+}
+const CHECK = {
+  street: v => /^(postbus|p\.?\s?o\.?\s?box|antwoordnummer)\b/i.test(v) && "Posta kutusu yetmez, fiili adresi yaz.",
+  kvk: v => !/^\d{8}$/.test(v.replace(/[\s.]/g, "")) && "KVK numarası 8 rakam olmalı.",
+  vat_id: v => { v = v.replace(/[\s.-]/g, "").toUpperCase(); return !/^NL\d{9}B\d\d$/.test(v) ? "NL, 9 rakam, B ve 2 rakam olmalı." : !vatChecks(v) && "Kontrol hanesi tutmuyor, yazımı kontrol et."; },
+  email: v => !/^\S+@\S+\.\S+$/.test(v) && "E-posta adresi eksik görünüyor.",
+  country: v => !/^[A-Za-z]{2}$/.test(v) && "İki harfli kod yaz, örneğin NL.",
+};
+const fieldError = (key, value) => value.trim() && CHECK[key]?.(value.trim()) || "";
+function missingFields(p) {
+  const names = {legal_name: "yasal ad", street: "adres", postcode: "posta kodu", city: "şehir", kvk: "KVK numarası", vat_id: "BTW kimlik numarası"};
+  const list = Object.keys(names).filter(k => !(p[k] || "").trim()).map(k => names[k]);
+  if (!(p.email || "").trim() && !(p.phone || "").trim()) list.push("e-posta veya telefon");
+  return list;
+}
+function counterError(c) {
+  if (!/^[A-Za-z0-9._-]*$/.test(c.prefix)) return "Önekte yalnızca harf, rakam, nokta, tire ve alt çizgi olabilir.";
+  if (!Number.isInteger(c.next) || c.next < 1) return "Sıradaki sayı 1 veya daha büyük olmalı.";
+  if (!Number.isInteger(c.padding) || c.padding < 1 || c.padding > 10) return "Hane sayısı 1 ile 10 arasında olmalı.";
+  return "";
+}
+const numberOf = c => counterError(c) ? "?" : c.prefix + String(c.next).padStart(c.padding, "0");
+function templateError(html) {
+  try {
+    const doc = new DOMParser().parseFromString(renderTemplate(html, BOOT.sample), "text/html");
+    if (!/<head[\s>]/i.test(html)) return "Şablonda <head> bölümü yok.";
+    doc.querySelectorAll("style, script, title, template").forEach(e => e.remove());
+    const parts = [], walk = document.createTreeWalker(doc.documentElement, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) parts.push(walk.currentNode.data.trim().replace(/\s+/g, " "));
+    const text = parts.filter(Boolean).join(" ");
+    const missing = [...new Set(BOOT.required.filter(([, v]) => !text.includes(v.replace(/\s+/g, " "))).map(([l]) => l))];
+    if (missing.length) return "Zorunlu alan eksik: " + missing.join(", ") + ".";
+    if (parts.some(hasIban)) return "bol.com faturada banka hesap numarası istemiyor.";
+    return "";
+  } catch (e) { return e.message; }
+}
+
+// --- what is unsaved ---
+function changes() {
+  const list = [];
+  for (const [id, p] of Object.entries(draft.profiles)) if (newLogo[id] || !same(p, base.profiles[id]) && (base.profiles[id] || touched)) list.push(["profiles", id]);
+  for (const [id, c] of Object.entries(draft.counters)) if (!same(c, base.counters[id]) && (base.counters[id] || touched)) list.push(["counters", id]);
+  if (!same(draft.templates.main, base.templates.main)) list.push(["templates", "main"]);
+  return list;
+}
+function showState(message, bad) {
+  const n = changes().length;
+  $("state").textContent = message || (!ready ? "" : n ? "Kaydedilmemiş değişiklik var." : Object.keys(base.profiles).length ? "Tüm değişiklikler kayıtlı." : "");
+  $("state").style.color = bad ? "var(--bad)" : "";
+  $("save").disabled = !ready || busy || !n;
+  if (!ready) return;
+  const missing = missingFields(P());
+  $("ready").textContent = missing.length ? "Fatura için eksik: " + missing.join(", ") + "." : n ? "Bilgiler tam, kaydetmeyi unutma." : "Hazır. bol.com'da fatura talebini açıp Claude'a \"fatura oluştur\" de.";
+}
+
+// --- preview ---
+let timer;
+const preview = () => { clearTimeout(timer); timer = setTimeout(drawPreview, 120); };
+async function logoSource(id) {
+  if (newLogo[id]) return newLogo[id];
+  const asset = draft.profiles[id].logo_asset;
+  if (!asset) return "";
+  logoCache[asset] ??= fetch("/_blob/" + asset).then(r => r.ok ? r.blob() : Promise.reject(r.status)).then(b => new Promise((ok, no) => {
+    const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); }));
+  try { return await logoCache[asset]; } catch { delete logoCache[asset]; return ""; }
+}
+async function drawPreview() {
+  const p = P(), id = active, logo = await logoSource(id);
+  if (id !== active) return;
+  $("logo_box").replaceChildren(logo ? el("img", {src: logo, alt: "Logo"}) : p.logo_asset ? "Logo yüklenemedi" : "Logo yok, ticari ad yazılır");
+  $("logo_remove").hidden = !newLogo[id] && !p.logo_asset;
+  const t = k => (p[k] || "").trim(), or = (k, d) => t(k) || d;
+  const seller = {legal_name: or("legal_name", "Yasal ad"), trade_name: t("trade_name"), display_name: t("trade_name") || or("legal_name", "Ticari ad"),
+    street: or("street", "Sokak ve numara"), postcode: or("postcode", "1234 AB"), city: or("city", "Şehir"), country: /^(nl)?$/i.test(t("country")) ? "Nederland" : t("country").toUpperCase(),
+    email: t("email"), phone: t("phone"), website: t("website"), kvk: or("kvk", "00000000"), vat_id: or("vat_id", "NL000000000B00").toUpperCase(),
+    footer_lines: t("footer_text") ? t("footer_text").split(/\n/) : [], accent_color: /^#[0-9a-f]{6}$/i.test(p.accent_color) ? p.accent_color : "#1a1a1a", logo};
+  const number = C() ? numberOf(C()) : "?";
+  try {
+    const html = renderTemplate(draft.templates.main?.html ?? BOOT.template, {...BOOT.sample, seller, invoice: {...BOOT.sample.invoice, number}});
+    $("preview").srcdoc = html.replace(/<head[^>]*>/i, m => m + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">`);
+    $("preview_note").textContent = "Örnek sipariş ve müşteriyle önizleme. Kendi bilgilerin yazdıkça görünür.";
+  } catch (e) { $("preview_note").textContent = "Önizleme güncellenmedi: " + e.message; }
+}
+const fit = () => { const w = $("sheet").clientWidth, s = w / 794; $("preview").style.transform = `scale(${s})`; $("preview").parentElement.style.height = 1123 * s + "px"; };
+const sheetSize = new ResizeObserver(fit); sheetSize.observe($("sheet"));
+
+// --- form ---
+$("seller").append(...FIELDS.map(([key, label, hint, wide]) => el("div", {className: wide || ""},
+  el("label", {htmlFor: key}, label, el("small", {textContent: hint})), el("input", {id: key, autocomplete: "off", maxLength: key === "country" ? 2 : 120}), el("p", {className: "err", id: key + "_err"}))));
+$("vars").append(...VARS.flatMap(([k, v]) => [el("dt", {textContent: k}), el("dd", {textContent: v})]));
+const put = (id, value) => { if ($(id).value !== String(value ?? "")) $(id).value = value ?? ""; };
+function showErrors() {
+  for (const [key] of FIELDS) { const e = fieldError(key, P()[key] || ""); $(key + "_err").textContent = e; $(key).setAttribute("aria-invalid", Boolean(e)); }
+  $("footer_text_err").textContent = hasIban(P().footer_text || "") ? "bol.com faturada banka hesap numarası istemiyor." : "";
+  $("counter_err").textContent = C() ? counterError(C()) : "";
+  $("sample").textContent = C() ? numberOf(C()) : "";
+  $("template_err").textContent = draft.templates.main ? templateError(draft.templates.main.html) : "";
+  $("template_state").textContent = draft.templates.main ? "Kendi şablonun kullanılıyor." : "Varsayılan şablon kullanılıyor.";
+}
+function drawProfiles() {
+  const ids = Object.keys(draft.profiles);
+  $("profiles").replaceChildren(...(ids.length > 1 ? ids.map(id => {
+    const p = draft.profiles[id], b = el("button", {type: "button", textContent: p.trade_name || p.legal_name || "Yeni profil"});
+    b.setAttribute("aria-pressed", id === active); b.onclick = () => { active = id; fill(); }; return b; }) : []),
+    el("button", {type: "button", textContent: "Başka bir satıcı ekle", onclick: addProfile}));
+  $("danger").hidden = ids.length < 2; $("profile_delete_yes").hidden = true;
+  $("series_box").hidden = ids.length < 2;
+  $("counter_id").replaceChildren(...Object.keys(draft.counters).map(id => el("option", {value: id, textContent: `${numberOf(draft.counters[id])} (${id})`})), el("option", {value: "+", textContent: "Yeni seri başlat"}));
+  $("counter_id").value = P().counter_id;
+}
+function drawEans() {
+  $("eans").replaceChildren(...Object.entries(P().vat_overrides || {}).map(([ean, rate], i) => {
+    const code = el("input", {id: "ean_" + i, value: ean, inputMode: "numeric", maxLength: 14, autocomplete: "off"}), pick = el("select", {id: "rate_" + i});
+    pick.append(el("option", {value: 9, textContent: "%9"}), el("option", {value: 21, textContent: "%21"})); pick.value = rate; pick.setAttribute("aria-label", "BTW oranı");
+    const row = el("div", {className: "ean"}, el("div", {}, el("label", {htmlFor: "ean_" + i, textContent: "EAN"}), code), pick, el("button", {type: "button", textContent: "Kaldır", onclick: () => { row.remove(); readEans(); }}));
+    code.oninput = pick.onchange = readEans; return row; }));
+}
+function readEans() {
+  P().vat_overrides = Object.fromEntries([...document.querySelectorAll(".ean")].map(r => [r.querySelector("input").value.trim(), +r.querySelector("select").value]).filter(([k]) => k));
+  edited();
+}
+function fill() {
+  const p = P();
+  for (const [key] of FIELDS) put(key, p[key]);
+  put("accent_color", p.accent_color || "#1a1a1a"); put("footer_text", p.footer_text); put("default_vat_rate", p.default_vat_rate ?? 21);
+  if (C()) { put("prefix", C().prefix); put("next", C().next); put("padding", C().padding); }
+  put("template", draft.templates.main?.html ?? BOOT.template);
+  $("logo_err").textContent = "";
+  drawProfiles(); drawEans(); showErrors(); showState(); preview();
+}
+function edited() { touched = true; showErrors(); showState(); preview(); }
+function on(ids, event, apply) { for (const id of ids) $(id).addEventListener(event, () => { apply(id, $(id).value); edited(); }); }
+on([...FIELDS.map(f => f[0]), "accent_color", "footer_text"], "input", (id, v) => { P()[id] = v; });
+on(["default_vat_rate"], "change", (id, v) => { P()[id] = +v; });
+on(["prefix"], "input", (id, v) => { C().prefix = v.trim(); });
+on(["next", "padding"], "input", (id, v) => { C()[id] = v === "" ? null : Number(v); });
+on(["template"], "input", (id, v) => { if (v === BOOT.template) delete draft.templates.main; else draft.templates.main = {html: v}; });
+$("template_reset").onclick = () => { delete draft.templates.main; fill(); edited(); };
+$("ean_add").onclick = () => {
+  const n = document.querySelectorAll(".ean").length; P().vat_overrides = {...P().vat_overrides, "": 9}; drawEans(); $("ean_" + n)?.focus(); delete P().vat_overrides[""];
+};
+const unused = (group, stem) => { let n = 2; while (draft[group][stem + n] || base[group][stem + n]) n++; return stem + n; };
+function addProfile() { const id = unused("profiles", "profil-"); draft.profiles[id] = {...copy(NEW_PROFILE), counter_id: P().counter_id}; active = id; touched = true; fill(); $("bol_account_name").focus(); }
+$("counter_id").onchange = e => { let id = e.target.value; if (id === "+") { id = unused("counters", "seri-"); draft.counters[id] = {...newCounter(), prefix: ""}; } P().counter_id = id; fill(); edited(); };
+$("profile_delete").onclick = () => { $("profile_delete_yes").hidden = false; };
+$("profile_delete_yes").onclick = async () => {
+  const id = active, logo = base.profiles[id]?.logo_asset;
+  try { if (base.profiles[id]) await db.doc("profiles/" + id).delete(); } catch (e) { return showState("Profil silinemedi: " + e.message, true); }
+  delete draft.profiles[id]; delete base.profiles[id]; delete newLogo[id]; active = Object.keys(draft.profiles)[0];
+  await dropLogo(logo); fill();
+};
+
+// --- logo: always stored as a compact PNG or JPEG the PDF can embed ---
+$("logo_file").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  const url = URL.createObjectURL(/\.svg$/i.test(file.name) ? new Blob([file], {type: "image/svg+xml"}) : file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const vector = /svg/.test(file.type) || /\.svg$/i.test(file.name), w = img.naturalWidth || 600, h = img.naturalHeight || 250;
+    const scale = Math.min(1200 / w, 500 / h, vector ? Infinity : 1), box = el("canvas", {width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale))}), g = box.getContext("2d");
+    g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, box.width, box.height);
+    let data = box.toDataURL("image/png");
+    if (data.length > 700000) { g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, box.width, box.height); data = box.toDataURL("image/jpeg", .9); }
+    newLogo[active] = data; $("logo_err").textContent = ""; edited();
+  } catch { $("logo_err").textContent = "Bu dosya açılamadı. PNG, JPG veya SVG dene."; }
+  finally { URL.revokeObjectURL(url); }
+};
+$("logo_remove").onclick = () => { delete newLogo[active]; P().logo_asset = null; edited(); };
+async function dropLogo(id) {
+  if (id && assets && !Object.values(draft.profiles).some(p => p.logo_asset === id)) try { await assets.delete(id); } catch { /* an unused file is harmless */ }
+}
+
+// --- save ---
+async function checkCounter(id) {
+  const c = draft.counters[id], error = counterError(c);
+  if (error) throw new Error(error);
+  const now = (await db.doc("counters/" + id).get()).data();
+  if (now && base.counters[id] && now.next !== base.counters[id].next) {
+    base.counters[id] = copy(now); c.next = now.next; fill();
+    throw new Error("Bu arada yeni bir fatura numarası verildi. Güncel sayıyı yükledim, kontrol edip yeniden kaydet.");
+  }
+  const last = (await db.collection("numbers").where("prefix", "==", c.prefix).orderBy("seq", "desc").limit(1).get()).docs[0];
+  if (last && last.data().seq >= c.next) throw new Error(`${last.id} zaten kullanılmış. Bu önekle sıradaki sayı en az ${last.data().seq + 1} olmalı.`);
+}
+$("save").onclick = async () => {
+  busy = true; showState("Kaydediliyor.");
+  const oldLogos = [];
+  try {
+    const list = changes();
+    if (draft.templates.main) { const error = templateError(draft.templates.main.html); if (error) { $("template_box").open = true; throw new Error("Şablon kaydedilmedi. " + error); } }
+    for (const [group, id] of list) if (group === "counters") await checkCounter(id);
+    for (const [group, id] of list) {
+      if (group === "profiles" && newLogo[id]) {
+        if (!assets) throw new Error("Logo bu görünümde yüklenemiyor. Sayfayı claude.ai'da aç.");
+        const [head, body] = newLogo[id].split(","), type = head.match(/:(.*?);/)[1];
+        const saved = await assets.upload(new Blob([Uint8Array.from(atob(body), c => c.charCodeAt(0))], {type}));
+        logoCache[saved.id] = Promise.resolve(newLogo[id]);
+        draft.profiles[id].logo_asset = saved.id; delete newLogo[id];
+      }
+      const doc = db.doc(group + "/" + id), value = draft[group][id], before = base[group][id];
+      if (value) await doc.set(copy(value)); else await doc.delete();
+      if (group === "profiles" && before?.logo_asset && before.logo_asset !== value.logo_asset) oldLogos.push(before.logo_asset);
+      if (value) base[group][id] = copy(value); else delete base[group][id];
+    }
+    for (const id of oldLogos) await dropLogo(id);
+    busy = false; drawProfiles(); showState("Kaydedildi.");
+  } catch (e) { busy = false; showState(e.message || "Kaydedilemedi, yeniden dene.", true); }
+};
+
+// --- live data ---
+function receive(group, snap) {
+  if (snap.metadata.fromCache || snap.metadata.hasPendingWrites || busy) return;
+  const seen = Object.fromEntries(snap.docs.map(d => [d.id, copy(d.data())]));
+  for (const id of new Set([...Object.keys(seen), ...Object.keys(base[group])])) {
+    const clean = same(draft[group][id], base[group][id]) || !base[group][id] && !touched;
+    if (clean) { if (seen[id]) draft[group][id] = copy(seen[id]); else delete draft[group][id]; }
+    if (seen[id]) base[group][id] = seen[id]; else delete base[group][id];
+  }
+  if (group === "profiles" && !touched && Object.keys(seen).length && !seen.main) delete draft.profiles.main;
+  if (!Object.keys(draft.profiles).length) draft.profiles.main = copy(NEW_PROFILE);
+  if (!draft.profiles[active]) active = Object.keys(draft.profiles)[0];
+}
+function drawInvoices(snap) {
+  const rows = snap.docs.map(d => ({order: d.id, ...d.data()}));
+  $("none").hidden = rows.length > 0; $("invoices").hidden = !rows.length;
+  const euro = new Intl.NumberFormat("nl-NL", {style: "currency", currency: "EUR"});
+  $("invoices").tBodies[0].replaceChildren(...rows.map(r => el("tr", {}, ...[["Numara", r.invoice_number], ["Sipariş", r.order], ["Fatura tarihi", r.invoice_date], ["Toplam", euro.format(+r.total_incl)], ["Durum", r.status === "created" ? "Oluşturuldu" : "Numara ayrıldı, PDF yok"]]
+    .map(([l, v]) => { const td = el("td", {textContent: v}); td.dataset.l = l; return td; }))));
+}
+async function start(saved) {
+  if (saved?.draft) { ({draft, base, newLogo, active, touched} = saved); }
+  fill();
+  document.querySelectorAll(".form input, .form select, .form textarea, .form button").forEach(e => { e.disabled = true; });
+  const late = setTimeout(() => { if (!ready) $("ready").textContent = "Kayıtlı ayarlara henüz ulaşılamadı. Bağlantı gelince açılacak."; }, 10000);
+  const fail = e => { clearTimeout(late); if (!ready) $("ready").textContent = "Kayıtlı ayarlar açılamadı. Sayfayı claude.ai'da, kendi hesabınla aç."; else showState("Bağlantı koptu, sayfayı yenile. " + (e?.message || ""), true); };
+  [db, assets] = await Promise.all([window.claude?.use("db"), window.claude?.use("assets")]);
+  if (!db) return fail();
+  const waiting = new Set(["profiles", "counters", "templates"]);
+  for (const group of [...waiting]) db.collection(group).onSnapshot(snap => {
+    receive(group, snap);
+    if (!snap.metadata.fromCache) waiting.delete(group);
+    if (!ready && !waiting.size) { ready = true; clearTimeout(late); document.querySelectorAll(".form :disabled").forEach(e => { e.disabled = false; }); $("logo_file").disabled = !assets; }
+    if (ready && !busy) fill();
+  }, fail);
+  db.collection("invoices").orderBy("invoice_number", "desc").limit(200).onSnapshot(drawInvoices, () => {});
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({draft, base, newLogo, active, touched}));
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
