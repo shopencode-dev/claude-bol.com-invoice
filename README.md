@@ -1,31 +1,94 @@
-# bol-factuur
+# bol.com invoice generator: Dutch PDF invoices (facturen) with Claude
 
-A Claude plugin for bol.com sellers: open an invoice request in the partner panel, say "fatura oluştur", and get a Dutch PDF invoice with your own details, logo and numbering. The interface is in Turkish.
+**bol-factuur** is a free, open-source Claude plugin for bol.com sellers. Open an invoice request in the bol.com partner panel, ask Claude to create the invoice, and get a Dutch PDF invoice (*factuur*) with your own company details, logo, VAT (*btw*) breakdown and sequential invoice number.
 
-bol.com satıcıları için Claude eklentisi. Fatura talebini aç, "fatura oluştur" de, kendi bilgilerin ve logonla hazır PDF faturayı al.
+Talk to Claude in any language: English, Dutch, German, French, Turkish or whichever you prefer. The invoice itself is always in Dutch.
 
-| Fatura | Ayar sayfası |
-|---|---|
-| ![Örnek fatura](docs/fatura.png) | ![Ayar sayfası](docs/ayarlar.png) |
+[Install](#install-the-bolcom-invoice-plugin) · [How it works](#how-to-create-a-bolcom-invoice) · [Invoice template](#customise-the-invoice-template) · [FAQ](#frequently-asked-questions) · [Nederlands](#factuur-maken-voor-bolcom)
 
-## Kurulum
+![Example of a Dutch bol.com invoice PDF with logo, KVK number, btw-id and VAT breakdown of 21% and 9%](docs/bol-com-invoice-example.png)
 
-**claude.ai:** [claude.ai/customize/plugins](https://claude.ai/customize/plugins) sayfasında **Add > Add marketplace** seç, şunu yaz ve listeden **bol-factuur**'u kur:
+## Features
+
+- **Reads the bol.com invoice request** from the page you have open: order number, customer, products, EANs and prices.
+- **Prints the seller details a Dutch invoice needs:** legal name, address, KVK number, VAT identification number (btw-id) and contact details.
+- **Puts your logo on the invoice**, from a PNG, JPG or SVG file.
+- **Splits VAT to the cent** for 21% and 9%, including orders with both rates.
+- **Numbers invoices sequentially.** An order keeps its number, and a number is never used twice.
+- **Lets you edit the HTML and CSS template** with a live A4 preview.
+- **Supports several seller accounts**, each with its own details and logo.
+- **Stops instead of guessing** when totals do not match, a required field is missing or the VAT treatment is unclear.
+
+## Install the bol.com invoice plugin
+
+**On claude.ai**
+
+1. Open [claude.ai/customize/plugins](https://claude.ai/customize/plugins).
+2. Choose **Add > Add marketplace** and enter `shopencode-dev/claude-bol.com-invoice`.
+3. Install **bol-factuur** from the list.
+
+**In Claude Code**
 
 ```text
-shopencode-dev/claude-bol.com-invoice
+/plugin install bol-factuur --marketplace shopencode-dev/claude-bol.com-invoice
 ```
 
-**Claude Code (terminal):**
+## How to create a bol.com invoice
 
-```bash
-claude plugin marketplace add shopencode-dev/claude-bol.com-invoice
-```
+1. **Set up once.** Run `/bol-factuur:invoice-settings`. Claude makes a private settings page for you. Enter your seller details, upload your logo, choose your next invoice number and click **Save**.
+2. **Open the invoice request** in your browser: `https://partner.bol.com/sdd/invoice-requests/upload/...`
+3. **Ask Claude** to create the invoice, in your own words, or run `/bol-factuur:create-invoice`.
+4. **Give the delivery date.** Claude asks for it because it is not on the page.
+5. **Upload the PDF** to the bol.com page, check it and click **Save invoice** yourself.
 
-```bash
-claude plugin install bol-factuur@shopencode
-```
+To try it without using an invoice number, ask for a draft. The PDF then has CONCEPT printed across it.
 
-Kurduktan sonra `/bol-factuur:fatura-ayarlar` ile satıcı bilgilerini ve logonu gir. Kullanım, veri ve sınırlar: [bol-factuur/README.md](bol-factuur/README.md).
+![Settings page of the bol.com invoice generator with seller details, KVK and VAT fields and a live invoice preview](docs/invoice-settings.png)
 
-Resmî bir bol.com ürünü değildir. Lisans: [MIT](LICENSE).
+## Customise the invoice template
+
+The default is a clean A4 invoice in Dutch. Change its HTML and CSS on the settings page, or ask Claude to do it, for example "make the heading smaller and move the logo to the right". The preview updates as you type.
+
+A template is only accepted if every required field is still visible, so a design change cannot remove your KVK number, btw-id or VAT amounts by accident.
+
+## Frequently asked questions
+
+### What does a Dutch bol.com invoice need to show?
+
+The plugin prints the seller's legal name, address, KVK number and VAT identification number, the customer's name and address, invoice number, invoice date, delivery date, products, quantities, prices excluding VAT, VAT rate and amount, and the total. It also prints the bol.com order number. The rules come from the [Dutch Tax Administration](https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/administratie_bijhouden/facturen_maken/factuureisen/factuureisen) and the [bol.com partner platform](https://partnerplatform.bol.com/en/need-help/finance/invoice-business-customers/).
+
+### Can I add my IBAN to the invoice?
+
+No. bol.com does not allow a bank account number on these invoices, so the plugin refuses to print one.
+
+### Does it upload the invoice to bol.com for me?
+
+No. You download the PDF, upload it and click **Save invoice** yourself, so you always see the invoice before the customer does.
+
+### Does it work for customers in Belgium?
+
+For consumers in Belgium, yes: Claude asks which VAT rate applies. For a Belgian customer with a VAT number it makes no PDF, because a Peppol e-invoice may be needed.
+
+### Which invoices are not supported?
+
+Credit notes (*creditfacturen*) and 0% intra-Community invoices. If the customer has a VAT number from another country, Claude asks you first.
+
+### Where is my data stored?
+
+Your seller details, logo and invoice records are on a private page in your own Claude account. The records hold order numbers, invoice numbers, dates and totals, but no customer names or addresses. The plugin has no server of its own. Claude reads the invoice request as part of your chat. More in the [plugin documentation](bol-factuur/README.md#your-data).
+
+### Is this an official bol.com plugin?
+
+No. It is an independent project by Shopencode, not made or endorsed by bol.com. It gives no legal or tax advice; ask your accountant when in doubt.
+
+## Factuur maken voor bol.com
+
+Verkoop je via bol.com en vraagt een zakelijke klant om een factuur? Open het factuurverzoek in het partnerplatform en vraag Claude in het Nederlands om de factuur te maken. Je krijgt een pdf met je eigen logo, bedrijfsgegevens, KVK-nummer, btw-id, btw-specificatie en een opvolgend factuurnummer. Je uploadt de factuur daarna zelf bij bol.com.
+
+## Contributing
+
+Found a bug or missing something? [Open an issue](https://github.com/shopencode-dev/claude-bol.com-invoice/issues). Leave real customer details out of it. Technical notes are in the [plugin documentation](bol-factuur/README.md#development).
+
+## License
+
+[MIT](LICENSE)

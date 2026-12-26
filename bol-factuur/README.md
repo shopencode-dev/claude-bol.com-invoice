@@ -1,75 +1,72 @@
-# bol-factuur
+# bol-factuur: bol.com invoice generator for Claude
 
-*English: a Claude plugin that reads the bol.com invoice request open in your browser and makes a Dutch PDF invoice with your own seller details, logo, number series and HTML template. The settings page and messages are in Turkish.*
+Makes a Dutch PDF invoice from the bol.com invoice request open in your browser, with your own seller details, logo, sequential numbering and HTML template. Claude talks to you in the language you write in. The invoice is in Dutch and the settings page is in English.
 
-bol.com partner panelinde açık olan fatura talebinden, Hollanda kurallarına uygun ve sıralı numaralı bir PDF fatura üretir. Satıcı bilgilerin, logon, numara serin ve fatura şablonun kendi özel ayar sayfanda durur.
+This is not an official bol.com product and is not made or endorsed by bol.com.
 
-Resmî bir bol.com ürünü değildir. bol.com tarafından yapılmamış veya onaylanmamıştır.
+## Install
 
-## Kurulum
-
-claude.ai'de [Customize > Plugins](https://claude.ai/customize/plugins) sayfasını aç, **Add > Add marketplace** seç ve `shopencode-dev/claude-bol.com-invoice` yaz. Claude Code'da:
+On claude.ai, open [Customize > Plugins](https://claude.ai/customize/plugins), choose **Add > Add marketplace** and enter `shopencode-dev/claude-bol.com-invoice`. In Claude Code:
 
 ```text
 /plugin install bol-factuur --marketplace shopencode-dev/claude-bol.com-invoice
 ```
 
-## Kullanım
+## Use
 
-1. İlk kez: `/bol-factuur:fatura-ayarlar`. Claude sana özel bir ayar sayfası açar. Satıcı bilgilerini, logonu ve sıradaki fatura numarasını girip **Kaydet**'e bas.
-2. Chrome'da bir fatura talebi aç: `https://partner.bol.com/sdd/invoice-requests/upload/...`
-3. Claude'un yan panelinde `/bol-factuur:fatura-olustur` seç ya da "fatura oluştur" yaz.
-4. Claude teslimat tarihini sorar, çünkü sayfada yazmaz. Sonra PDF'i gönderir.
-5. PDF'i indir, sayfadaki yükleme alanına sürükle, kontrol et ve **Save invoice**'a kendin bas.
-
-Numara harcamadan denemek için "taslak fatura oluştur" de. Üstünde CONCEPT yazan bir PDF gelir.
-
-## Ayar sayfası
-
-| Bölüm | Ne yaparsın |
+| Command | What it does |
 |---|---|
-| Satıcı bilgileri | Yasal ad, adres, KVK numarası, BTW kimlik numarası, iletişim. Biçim hataları yazarken görünür |
-| Logo ve görünüm | PNG, JPG veya SVG logo yükle, renk ve alt metin seç |
-| Sıradaki fatura numarası | Önek, sayı ve hane sayısı, örneğin `2026-0001` |
-| BTW oranları | Varsayılan %21 veya %9, ürün bazında EAN ile istisna |
-| Fatura şablonu | HTML ve CSS'i değiştir, yanında canlı önizlemesini gör |
-| Oluşturulan faturalar | Verilen numaraların listesi |
+| `/bol-factuur:invoice-settings` | Sets up or opens your private settings page |
+| `/bol-factuur:create-invoice` | Makes the invoice for the open request, or a draft if you ask for one |
 
-Birden fazla bol.com hesabın varsa her biri için ayrı satıcı ekleyebilirsin. Claude, sayfanın sağ üstündeki hesap adına bakıp doğru satıcıyı seçer.
+You can also just ask in your own words. The invoice request is a page like `https://partner.bol.com/sdd/invoice-requests/upload/...`. You upload the PDF and click **Save invoice** yourself.
 
-## Neyi garanti eder
+## Settings page
 
-- Aynı sipariş her zaman aynı numarayı ve tarihi alır. PDF üretimi hata verirse numara o siparişe ayrılı kalır, seride boşluk oluşmaz.
-- Bir numara iki kez verilemez. Sayaç elle geri alınsa bile kayıt reddedilir.
-- Tutarlar kuruşu kuruşuna tutmazsa fatura üretilmez, fark gösterilir.
-- Şablonu değiştirsen de zorunlu bir alan eksikse veya IBAN yazıyorsa fatura çıkmaz. bol.com faturada hesap numarası istemiyor.
-
-## Durduğu yerler
-
-| Durum | Ne olur |
+| Section | What you do there |
 |---|---|
-| Belçikalı müşteri, BTW numarası var | PDF üretilmez. Peppol e-fatura gerekebilir |
-| NL dışı BTW numarası | Karar sana sorulur. %0 topluluk içi teslimat faturası desteklenmez |
-| NL dışı müşteri, BTW numarası yok | Uygulanacak oran sorulur |
-| Yıl değişti, önek eski yıldan | Yeni seriye geçilsin mi diye sorulur |
+| Seller details | Legal name, address, KVK number, VAT ID and contact details, checked as you type |
+| Logo and style | Upload a PNG, JPG or SVG logo, choose a colour and footer text |
+| Next invoice number | Prefix, number and digits, for example `2026-0001` |
+| VAT rates | 21% or 9% by default, with exceptions per product by EAN |
+| Invoice template | Change the HTML and CSS beside a live preview |
+| Invoices made | List of the numbers given out |
 
-Creditfactuur üretmez. Kurallar bol.com ve Belastingdienst sayfalarına dayanır; hukuki veya mali tavsiye değildir. Emin olmadığın durumda muhasebecine sor.
+With several bol.com accounts, add a seller for each. Claude picks the right one from the account name at the top right of the partner panel.
 
-## Verilerin
+## What it guarantees
 
-- Satıcı bilgilerin, logon ve fatura kayıtların kendi Claude hesabındaki `bol-factuur ayarlar` sayfasında durur. Sayfa özeldir, sen paylaşmadıkça başkası açamaz.
-- Kayıtlarda sipariş numarası, tarih ve tutar vardır. Müşteri adı ve adresi kaydedilmez.
-- Fatura talebindeki bilgiler sohbetin parçası olarak Claude tarafından okunur.
-- Eklentinin kendi sunucusu yoktur. Script'ler ağa bağlanmaz, PDF üretilirken dış kaynak yüklenmez. Ayar sayfası yalnızca yazı tipini Google Fonts'tan alır.
+- The same order always gets the same number and invoice date. If making the PDF fails, the number stays reserved for that order, so the series has no gap.
+- A number cannot be given out twice, even if the counter is lowered by hand.
+- If the amounts do not add up to the cent, no invoice is made and you see the difference.
+- A custom template is refused if a required field is missing or an IBAN is shown.
 
-## Gereksinimler
+## When it stops
 
-Python 3.9 veya üstü, Jinja2 ve Chrome ya da Chromium. Chrome yoksa WeasyPrint 70 kullanılabilir.
+| Situation | What happens |
+|---|---|
+| Customer in Belgium with a VAT number | No PDF. A Peppol e-invoice may be needed |
+| VAT number from outside the Netherlands | You decide. 0% intra-Community invoices are not supported |
+| Customer outside the Netherlands without a VAT number | Claude asks for the VAT rate |
+| New year, but the prefix has the old year | Claude asks whether to start a new series |
 
-## Geliştirme
+It makes no credit notes. The rules follow the bol.com and Belastingdienst pages; this is not legal or tax advice.
+
+## Your data
+
+- Seller details, logo and invoice records are on the page `bol-factuur settings` in your own Claude account. It is private unless you share it.
+- The records hold order numbers, invoice numbers, dates and totals. Customer names and addresses are not saved.
+- Claude reads the details in the invoice request as part of your chat.
+- The plugin has no server of its own. The scripts do not use the network, and nothing from outside is loaded while the PDF is made. The settings page loads only its font, from Google Fonts.
+
+## Requirements
+
+Python 3.9 or later, Jinja2, and Chrome or Chromium. Without Chrome, WeasyPrint 70 also works.
+
+## Development
 
 ```bash
 python3 -m unittest discover -s tests
 ```
 
-Varsayılan fatura `templates/factuur.html`, ayar sayfası `templates/settings.html` dosyasındadır. `scripts/invoice.py` doğrulama, hesap ve numaralamayı, `scripts/render.py` PDF'i, `scripts/settings_page.py` ayar sayfasını üretir.
+The default invoice is `templates/factuur.html` and the settings page is `templates/settings.html`. `scripts/invoice.py` validates, calculates and numbers, `scripts/render.py` makes the PDF and `scripts/settings_page.py` builds the settings page.

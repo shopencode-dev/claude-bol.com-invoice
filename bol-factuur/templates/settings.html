@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>bol-factuur ayarlar</title>
+<title>bol-factuur settings</title>
 <meta name="bol-factuur-version" content="__VERSION__">
-<meta name="claude:search" content="Settings page of the bol-factuur plugin, which makes Dutch PDF invoices for bol.com orders. The owner fills in seller details, uploads a logo, sets the invoice number series and VAT rates, and edits the HTML invoice template beside a live A4 preview. White form with a green preview panel. Also: fatura ayarları, factuur instellingen, invoice settings.">
+<meta name="claude:search" content="Settings page of the bol-factuur plugin, which makes Dutch PDF invoices for bol.com orders. The owner fills in seller details, uploads a logo, sets the invoice number series and VAT rates, and edits the HTML invoice template beside a live A4 preview. White form with a green preview panel. Also: invoice settings, factuur instellingen.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
 <style>
@@ -67,33 +67,33 @@
 <main>
   <div class="form">
     <header>
-      <h1>bol-factuur ayarlar</h1>
-      <p id="ready" role="status">Kayıtlı ayarlar yükleniyor.</p>
+      <h1>bol-factuur settings</h1>
+      <p id="ready" role="status">Loading your saved settings.</p>
       <div class="row" id="profiles"></div>
     </header>
 
     <section>
-      <h2>Satıcı bilgileri</h2>
-      <p>Hollanda'da faturada zorunlu olan bilgiler. KVK kaydındaki halleriyle yaz.</p>
+      <h2>Seller details</h2>
+      <p>These are required on a Dutch invoice. Enter them exactly as in your KVK registration.</p>
       <div class="grid" id="seller"></div>
     </section>
 
     <section>
-      <h2>Logo ve görünüm</h2>
+      <h2>Logo and style</h2>
       <div class="grid">
         <div>
-          <label for="logo_file">Logo<small>PNG, JPG veya SVG. Faturada en fazla 60 x 25 mm.</small></label>
-          <div class="logo" id="logo_box">Logo yok, ticari ad yazılır</div>
+          <label for="logo_file">Logo<small>PNG, JPG or SVG. At most 60 x 25 mm on the invoice.</small></label>
+          <div class="logo" id="logo_box">No logo, the trade name is printed</div>
           <input type="file" id="logo_file" accept="image/png,image/jpeg,image/svg+xml,.svg">
           <p class="err" id="logo_err"></p>
-          <button type="button" id="logo_remove" style="margin-top:8px" hidden>Logoyu kaldır</button>
+          <button type="button" id="logo_remove" style="margin-top:8px" hidden>Remove logo</button>
         </div>
         <div>
-          <label for="accent_color">Vurgu rengi<small>Başlık ve çizgilerde kullanılır.</small></label>
+          <label for="accent_color">Accent colour<small>Used for the heading and lines.</small></label>
           <input type="color" id="accent_color">
         </div>
         <div class="wide">
-          <label for="footer_text">Alt metin<small>İsteğe bağlı, Hollandaca yaz. Örnek: Deze bestelling is via bol betaald. U hoeft niets over te maken.</small></label>
+          <label for="footer_text">Footer text<small>Optional, printed as you write it. Example in Dutch: Deze bestelling is via bol betaald. U hoeft niets over te maken.</small></label>
           <textarea id="footer_text"></textarea>
           <p class="err" id="footer_text_err"></p>
         </div>
@@ -101,58 +101,58 @@
     </section>
 
     <section class="numbers">
-      <h2>Sıradaki fatura numarası</h2>
-      <p>Mevcut faturalarınla çakışmayan bir değerle başla. Sonrasını eklenti artırır.</p>
+      <h2>Next invoice number</h2>
+      <p>Start with a number you have not used yet. The plugin counts up from there.</p>
       <p id="sample"></p>
       <div class="grid">
-        <div id="series_box" class="wide" hidden><label for="counter_id">Numara serisi<small>Aynı şirketin profilleri tek seriyi paylaşabilir.</small></label><select id="counter_id"></select></div>
-        <div><label for="prefix">Önek</label><input id="prefix" maxlength="20" autocomplete="off"></div>
-        <div><label for="next">Sıradaki sayı</label><input id="next" type="number" min="1" step="1" inputmode="numeric"></div>
-        <div><label for="padding">Hane sayısı</label><input id="padding" type="number" min="1" max="10" step="1" inputmode="numeric"></div>
+        <div id="series_box" class="wide" hidden><label for="counter_id">Number series<small>Profiles of the same company can share one series.</small></label><select id="counter_id"></select></div>
+        <div><label for="prefix">Prefix</label><input id="prefix" maxlength="20" autocomplete="off"></div>
+        <div><label for="next">Next number</label><input id="next" type="number" min="1" step="1" inputmode="numeric"></div>
+        <div><label for="padding">Number of digits</label><input id="padding" type="number" min="1" max="10" step="1" inputmode="numeric"></div>
       </div>
       <p class="err" id="counter_err" role="alert" style="padding-top:8px"></p>
     </section>
 
     <section>
-      <h2>BTW oranları</h2>
-      <p>Fiyatlar BTW dahil okunur. Farklı oranlı ürünleri EAN ile ekle.</p>
+      <h2>VAT rates</h2>
+      <p>Prices are read including VAT. Add products with another rate by EAN.</p>
       <div class="grid">
-        <div><label for="default_vat_rate">Varsayılan oran</label><select id="default_vat_rate"><option value="21">%21</option><option value="9">%9</option></select></div>
+        <div><label for="default_vat_rate">Default rate</label><select id="default_vat_rate"><option value="21">21%</option><option value="9">9%</option></select></div>
       </div>
       <div id="eans" class="grid" style="grid-template-columns:minmax(0,1fr)"></div>
-      <div class="row"><button type="button" id="ean_add">Ürün istisnası ekle</button></div>
+      <div class="row"><button type="button" id="ean_add">Add a product exception</button></div>
     </section>
 
     <section>
-      <h2>Fatura şablonu</h2>
-      <p>HTML ve CSS'i burada değiştir, önizleme hemen güncellenir. Zorunlu bir alan silinirse şablon kaydedilmez.</p>
+      <h2>Invoice template</h2>
+      <p>Change the HTML and CSS here and see the preview update. A template without a required field is not saved.</p>
       <details id="template_box">
-        <summary>Şablonu düzenle</summary>
+        <summary>Edit the template</summary>
         <label for="template" style="padding-top:8px">HTML<small id="template_state"></small></label>
         <textarea id="template" spellcheck="false" wrap="off"></textarea>
         <p class="err" id="template_err" role="alert"></p>
-        <div class="row"><button type="button" id="template_reset">Varsayılan şablona dön</button></div>
+        <div class="row"><button type="button" id="template_reset">Restore the default template</button></div>
         <details>
-          <summary>Kullanılabilir alanlar</summary>
-          <p style="padding-bottom:10px">Jinja2 söz dizimi: <code>{{ alan }}</code>, <code>{% if alan %}</code>, <code>{% for line in lines %}</code>. Dışarıdan font veya görsel yüklenmez.</p>
+          <summary>Available fields</summary>
+          <p style="padding-bottom:10px">Jinja2 syntax: <code>{{ field }}</code>, <code>{% if field %}</code>, <code>{% for line in lines %}</code>. Outside fonts and images are not loaded.</p>
           <dl id="vars"></dl>
         </details>
       </details>
     </section>
 
     <section>
-      <h2>Oluşturulan faturalar</h2>
-      <p id="none">Henüz fatura yok. bol.com'da bir fatura talebi açıp Claude'a "fatura oluştur" de.</p>
-      <table class="stack" id="invoices" hidden><thead><tr><th>Numara</th><th>Sipariş</th><th>Fatura tarihi</th><th>Toplam</th><th>Durum</th></tr></thead><tbody></tbody></table>
-      <div class="row" id="danger" hidden><button type="button" id="profile_delete">Bu profili sil</button><button type="button" id="profile_delete_yes" hidden>Evet, profili ve logosunu sil</button></div>
+      <h2>Invoices made</h2>
+      <p id="none">No invoices yet. Open an invoice request on bol.com and ask Claude to create the invoice, in any language.</p>
+      <table class="stack" id="invoices" hidden><thead><tr><th>Number</th><th>Order</th><th>Invoice date</th><th>Total</th><th>Status</th></tr></thead><tbody></tbody></table>
+      <div class="row" id="danger" hidden><button type="button" id="profile_delete">Delete this profile</button><button type="button" id="profile_delete_yes" hidden>Yes, delete the profile and its logo</button></div>
     </section>
 
-    <div class="bar"><p id="state" role="status"></p><button type="button" class="go" id="save" disabled>Kaydet</button></div>
+    <div class="bar"><p id="state" role="status"></p><button type="button" class="go" id="save" disabled>Save</button></div>
   </div>
 
-  <aside class="paper" aria-label="Fatura önizlemesi">
-    <div class="sheet" id="sheet"><div><iframe id="preview" sandbox="" title="Fatura önizlemesi"></iframe></div></div>
-    <p id="preview_note">Örnek sipariş ve müşteriyle önizleme. Kendi bilgilerin yazdıkça görünür.</p>
+  <aside class="paper" aria-label="Invoice preview">
+    <div class="sheet" id="sheet"><div><iframe id="preview" sandbox="" title="Invoice preview"></iframe></div></div>
+    <p id="preview_note">Preview with a made-up order and customer. Your details appear as you type.</p>
   </aside>
 </main>
 
@@ -167,7 +167,7 @@ function renderTemplate(source, context) {
   function lookup(path, scope) {
     let value = scope;
     for (const key of path.replace(/\[(\d+)\]/g, ".$1").split(".")) {
-      if (value === null || typeof value !== "object" || !Object.hasOwn(value, key)) throw new Error(`"${path}" diye bir alan yok`);
+      if (value === null || typeof value !== "object" || !Object.hasOwn(value, key)) throw new Error(`There is no field "${path}"`);
       value = value[key];
     }
     return value;
@@ -177,8 +177,8 @@ function renderTemplate(source, context) {
     let at = 0;
     const value = () => {
       const w = words[at++];
-      if (w === "(") { const v = any(); if (words[at++] !== ")") throw new Error(`Parantez kapanmamış: ${text}`); return v; }
-      if (w === undefined || !/^["'\w]/.test(w)) throw new Error(`Önizleme bu ifadeyi desteklemiyor: ${text.trim()}`);
+      if (w === "(") { const v = any(); if (words[at++] !== ")") throw new Error(`Unclosed parenthesis: ${text}`); return v; }
+      if (w === undefined || !/^["'\w]/.test(w)) throw new Error(`The preview does not support this expression: ${text.trim()}`);
       if (/^["']/.test(w)) return w.slice(1, -1);
       if (/^\d+$/.test(w)) return Number(w);
       if (/^(true|false)$/i.test(w)) return w.toLowerCase() === "true";
@@ -189,7 +189,7 @@ function renderTemplate(source, context) {
     const all = () => { let v = not(); while (words[at] === "and") { at++; const w = not(); v = truthy(v) ? w : v; } return v; };
     const any = () => { let v = all(); while (words[at] === "or") { at++; const w = all(); v = truthy(v) ? v : w; } return v; };
     const result = any();
-    if (at < words.length) throw new Error(`Önizleme bu ifadeyi desteklemiyor: ${text.trim()}`);
+    if (at < words.length) throw new Error(`The preview does not support this expression: ${text.trim()}`);
     return result;
   }
   const root = {body: []}, open = [root];
@@ -202,17 +202,17 @@ function renderTemplate(source, context) {
       const [, word, rest] = inner.match(/^(\w+)\s*([\s\S]*)$/) || [];
       if (word === "if") { const node = {branches: [{test: rest, body: []}]}; top().body.push(node); open.push({node, body: node.branches[0].body}); }
       else if (word === "elif" || word === "else") {
-        const node = top().node; if (!node?.branches) throw new Error(`{% ${word} %} bir {% if %} içinde değil`);
+        const node = top().node; if (!node?.branches) throw new Error(`{% ${word} %} is not inside an {% if %}`);
         node.branches.push({test: word === "else" ? "true" : rest, body: []}); top().body = node.branches.at(-1).body;
       } else if (word === "for") {
-        const m = rest.match(/^(\w+)\s+in\s+([\w.[\]]+)$/); if (!m) throw new Error(`Önizleme bu döngüyü desteklemiyor: ${rest}`);
+        const m = rest.match(/^(\w+)\s+in\s+([\w.[\]]+)$/); if (!m) throw new Error(`The preview does not support this loop: ${rest}`);
         const node = {each: m[1], list: m[2], body: []}; top().body.push(node); open.push({node, body: node.body});
       } else if (word === "endif" || word === "endfor") {
-        const node = open.pop().node; if (!node || Boolean(node.branches) !== (word === "endif")) throw new Error(`{% ${word} %} fazladan ya da yanlış yerde`);
-      } else throw new Error(`Önizleme bu etiketi desteklemiyor: ${inner}`);
+        const node = open.pop().node; if (!node || Boolean(node.branches) !== (word === "endif")) throw new Error(`{% ${word} %} is extra or in the wrong place`);
+      } else throw new Error(`The preview does not support this tag: ${inner}`);
     }
   }
-  if (open.length > 1) throw new Error("Kapanmamış {% if %} veya {% for %} var");
+  if (open.length > 1) throw new Error("An {% if %} or {% for %} is not closed");
   const run = (body, scope) => body.map(n => {
     if ("text" in n) return n.text;
     if ("print" in n) return esc(evaluate(n.print, scope));
@@ -234,15 +234,15 @@ const same = (a, b) => stable(a ?? null) === stable(b ?? null);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 const FIELDS = [
-  ["bol_account_name", "bol.com hesap adı", "Partner panelinin sağ üstünde yazan ad", "wide"],
-  ["legal_name", "Yasal ad", "Örnek: Voorbeeld Handel B.V."], ["trade_name", "Ticari ad", "Logo yoksa faturanın üstünde yazar"],
-  ["street", "Sokak ve numara", "Fiili adres, posta kutusu yetmez", "wide"], ["postcode", "Posta kodu", "1234 AB"], ["city", "Şehir", "Örnek: Rotterdam"],
-  ["kvk", "KVK numarası", "8 rakam"], ["vat_id", "BTW kimlik numarası", "NL123456789B01 biçiminde"],
-  ["email", "E-posta", "E-posta veya telefon zorunlu"], ["phone", "Telefon", "İsteğe bağlı"], ["website", "Web sitesi", "İsteğe bağlı"], ["country", "Ülke kodu", "NL"],
+  ["bol_account_name", "bol.com account name", "As shown at the top right of the partner panel", "wide"],
+  ["legal_name", "Legal name", "Example: Voorbeeld Handel B.V."], ["trade_name", "Trade name", "Printed at the top without a logo"],
+  ["street", "Street and number", "Physical address, not a PO box", "wide"], ["postcode", "Postcode", "1234 AB"], ["city", "City", "Example: Rotterdam"],
+  ["kvk", "KVK number", "8 digits"], ["vat_id", "VAT ID (btw-id)", "Like NL123456789B01"],
+  ["email", "Email", "Email or phone is required"], ["phone", "Phone", "Optional"], ["website", "Website", "Optional"], ["country", "Country code", "NL"],
 ];
-const VARS = [["invoice.number", "Fatura numarası"], ["invoice.date", "Fatura tarihi"], ["invoice.delivery_date", "Teslimat tarihi"], ["invoice.order_number", "bol sipariş numarası"], ["invoice.order_date", "Sipariş tarihi"], ["invoice.preview", "Taslaksa doğru"],
-  ["seller.logo", "Logo, img src içinde"], ["seller.accent_color", "Vurgu rengi"], ["seller.display_name", "Ticari ad, yoksa yasal ad"], ["seller.legal_name, trade_name, street, postcode, city, country, email, phone, website, kvk, vat_id", "Satıcı bilgileri"], ["seller.footer_lines", "Alt metnin satırları"],
-  ["customer.name, extra_lines, street, postcode_city, country, kvk, vat_id", "Müşteri. NL müşteride country boştur"], ["lines: title, ean, quantity, unit_net, vat_rate, net, gross", "Ürün satırları"], ["vat_groups: rate, net, vat, gross", "Oran başına BTW"], ["totals.net, totals.vat, totals.gross", "Toplamlar"]];
+const VARS = [["invoice.number", "Invoice number"], ["invoice.date", "Invoice date"], ["invoice.delivery_date", "Delivery date"], ["invoice.order_number", "bol order number"], ["invoice.order_date", "Order date"], ["invoice.preview", "True for a draft"],
+  ["seller.logo", "Logo, for an img src"], ["seller.accent_color", "Accent colour"], ["seller.display_name", "Trade name, else the legal name"], ["seller.legal_name, trade_name, street, postcode, city, country, email, phone, website, kvk, vat_id", "Seller details"], ["seller.footer_lines", "Lines of the footer text"],
+  ["customer.name, extra_lines, street, postcode_city, country, kvk, vat_id", "Customer. country is empty for customers in the Netherlands"], ["lines: title, ean, quantity, unit_net, vat_rate, net, gross", "Product lines"], ["vat_groups: rate, net, vat, gross", "VAT per rate"], ["totals.net, totals.vat, totals.gross", "Totals"]];
 const NEW_PROFILE = {bol_account_name: "", legal_name: "", trade_name: "", street: "", postcode: "", city: "", country: "NL", email: "", phone: "", website: "", kvk: "", vat_id: "",
   logo_asset: null, accent_color: "#1a1a1a", footer_text: "", default_vat_rate: 21, vat_overrides: {}, counter_id: "main"};
 const newCounter = () => ({prefix: new Date().getFullYear() + "-", next: 1, padding: 4});
@@ -268,37 +268,37 @@ function vatChecks(v) {
   return [...v.slice(2, 10)].reduce((n, d, i) => n + d * (9 - i), 0) % 11 === +v[10];
 }
 const CHECK = {
-  street: v => /^(postbus|p\.?\s?o\.?\s?box|antwoordnummer)\b/i.test(v) && "Posta kutusu yetmez, fiili adresi yaz.",
-  kvk: v => !/^\d{8}$/.test(v.replace(/[\s.]/g, "")) && "KVK numarası 8 rakam olmalı.",
-  vat_id: v => { v = v.replace(/[\s.-]/g, "").toUpperCase(); return !/^NL\d{9}B\d\d$/.test(v) ? "NL, 9 rakam, B ve 2 rakam olmalı." : !vatChecks(v) && "Kontrol hanesi tutmuyor, yazımı kontrol et."; },
-  email: v => !/^\S+@\S+\.\S+$/.test(v) && "E-posta adresi eksik görünüyor.",
-  country: v => !/^[A-Za-z]{2}$/.test(v) && "İki harfli kod yaz, örneğin NL.",
+  street: v => /^(postbus|p\.?\s?o\.?\s?box|antwoordnummer)\b/i.test(v) && "A PO box is not enough, enter the physical address.",
+  kvk: v => !/^\d{8}$/.test(v.replace(/[\s.]/g, "")) && "The KVK number has 8 digits.",
+  vat_id: v => { v = v.replace(/[\s.-]/g, "").toUpperCase(); return !/^NL\d{9}B\d\d$/.test(v) ? "Must be NL, 9 digits, B and 2 digits." : !vatChecks(v) && "The check digits are wrong, look for a typo."; },
+  email: v => !/^\S+@\S+\.\S+$/.test(v) && "This email address looks incomplete.",
+  country: v => !/^[A-Za-z]{2}$/.test(v) && "Use the two-letter code, for example NL.",
 };
 const fieldError = (key, value) => value.trim() && CHECK[key]?.(value.trim()) || "";
 function missingFields(p) {
-  const names = {legal_name: "yasal ad", street: "adres", postcode: "posta kodu", city: "şehir", kvk: "KVK numarası", vat_id: "BTW kimlik numarası"};
+  const names = {legal_name: "legal name", street: "address", postcode: "postcode", city: "city", kvk: "KVK number", vat_id: "VAT ID"};
   const list = Object.keys(names).filter(k => !(p[k] || "").trim()).map(k => names[k]);
-  if (!(p.email || "").trim() && !(p.phone || "").trim()) list.push("e-posta veya telefon");
+  if (!(p.email || "").trim() && !(p.phone || "").trim()) list.push("email or phone");
   return list;
 }
 function counterError(c) {
-  if (!/^[A-Za-z0-9._-]*$/.test(c.prefix)) return "Önekte yalnızca harf, rakam, nokta, tire ve alt çizgi olabilir.";
-  if (!Number.isInteger(c.next) || c.next < 1) return "Sıradaki sayı 1 veya daha büyük olmalı.";
-  if (!Number.isInteger(c.padding) || c.padding < 1 || c.padding > 10) return "Hane sayısı 1 ile 10 arasında olmalı.";
+  if (!/^[A-Za-z0-9._-]*$/.test(c.prefix)) return "The prefix may only contain letters, digits, dots, hyphens and underscores.";
+  if (!Number.isInteger(c.next) || c.next < 1) return "The next number must be 1 or more.";
+  if (!Number.isInteger(c.padding) || c.padding < 1 || c.padding > 10) return "The number of digits must be between 1 and 10.";
   return "";
 }
 const numberOf = c => counterError(c) ? "?" : c.prefix + String(c.next).padStart(c.padding, "0");
 function templateError(html) {
   try {
     const doc = new DOMParser().parseFromString(renderTemplate(html, BOOT.sample), "text/html");
-    if (!/<head[\s>]/i.test(html)) return "Şablonda <head> bölümü yok.";
+    if (!/<head[\s>]/i.test(html)) return "The template has no <head>.";
     doc.querySelectorAll("style, script, title, template").forEach(e => e.remove());
     const parts = [], walk = document.createTreeWalker(doc.documentElement, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) parts.push(walk.currentNode.data.trim().replace(/\s+/g, " "));
     const text = parts.filter(Boolean).join(" ");
     const missing = [...new Set(BOOT.required.filter(([, v]) => !text.includes(v.replace(/\s+/g, " "))).map(([l]) => l))];
-    if (missing.length) return "Zorunlu alan eksik: " + missing.join(", ") + ".";
-    if (parts.some(hasIban)) return "bol.com faturada banka hesap numarası istemiyor.";
+    if (missing.length) return "Required fields missing: " + missing.join(", ") + ".";
+    if (parts.some(hasIban)) return "bol.com does not allow a bank account number on the invoice.";
     return "";
   } catch (e) { return e.message; }
 }
@@ -313,12 +313,12 @@ function changes() {
 }
 function showState(message, bad) {
   const n = changes().length;
-  $("state").textContent = message || (!ready ? "" : n ? "Kaydedilmemiş değişiklik var." : Object.keys(base.profiles).length ? "Tüm değişiklikler kayıtlı." : "");
+  $("state").textContent = message || (!ready ? "" : n ? "You have unsaved changes." : Object.keys(base.profiles).length ? "All changes are saved." : "");
   $("state").style.color = bad ? "var(--bad)" : "";
   $("save").disabled = !ready || busy || !n;
   if (!ready) return;
   const missing = missingFields(P());
-  $("ready").textContent = missing.length ? "Fatura için eksik: " + missing.join(", ") + "." : n ? "Bilgiler tam, kaydetmeyi unutma." : "Hazır. bol.com'da fatura talebini açıp Claude'a \"fatura oluştur\" de.";
+  $("ready").textContent = missing.length ? "Still needed for an invoice: " + missing.join(", ") + "." : n ? "Everything is filled in. Save your changes." : "Ready. Open an invoice request on bol.com and ask Claude to create the invoice.";
 }
 
 // --- preview ---
@@ -335,19 +335,19 @@ async function logoSource(id) {
 async function drawPreview() {
   const p = P(), id = active, logo = await logoSource(id);
   if (id !== active) return;
-  $("logo_box").replaceChildren(logo ? el("img", {src: logo, alt: "Logo"}) : p.logo_asset ? "Logo yüklenemedi" : "Logo yok, ticari ad yazılır");
+  $("logo_box").replaceChildren(logo ? el("img", {src: logo, alt: "Logo"}) : p.logo_asset ? "The logo could not be loaded" : "No logo, the trade name is printed");
   $("logo_remove").hidden = !newLogo[id] && !p.logo_asset;
   const t = k => (p[k] || "").trim(), or = (k, d) => t(k) || d;
-  const seller = {legal_name: or("legal_name", "Yasal ad"), trade_name: t("trade_name"), display_name: t("trade_name") || or("legal_name", "Ticari ad"),
-    street: or("street", "Sokak ve numara"), postcode: or("postcode", "1234 AB"), city: or("city", "Şehir"), country: /^(nl)?$/i.test(t("country")) ? "Nederland" : t("country").toUpperCase(),
+  const seller = {legal_name: or("legal_name", "Legal name"), trade_name: t("trade_name"), display_name: t("trade_name") || or("legal_name", "Trade name"),
+    street: or("street", "Street and number"), postcode: or("postcode", "1234 AB"), city: or("city", "City"), country: /^(nl)?$/i.test(t("country")) ? "Nederland" : t("country").toUpperCase(),
     email: t("email"), phone: t("phone"), website: t("website"), kvk: or("kvk", "00000000"), vat_id: or("vat_id", "NL000000000B00").toUpperCase(),
     footer_lines: t("footer_text") ? t("footer_text").split(/\n/) : [], accent_color: /^#[0-9a-f]{6}$/i.test(p.accent_color) ? p.accent_color : "#1a1a1a", logo};
   const number = C() ? numberOf(C()) : "?";
   try {
     const html = renderTemplate(draft.templates.main?.html ?? BOOT.template, {...BOOT.sample, seller, invoice: {...BOOT.sample.invoice, number}});
     $("preview").srcdoc = html.replace(/<head[^>]*>/i, m => m + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">`);
-    $("preview_note").textContent = "Örnek sipariş ve müşteriyle önizleme. Kendi bilgilerin yazdıkça görünür.";
-  } catch (e) { $("preview_note").textContent = "Önizleme güncellenmedi: " + e.message; }
+    $("preview_note").textContent = "Preview with a made-up order and customer. Your details appear as you type.";
+  } catch (e) { $("preview_note").textContent = "The preview was not updated: " + e.message; }
 }
 const fit = () => { const w = $("sheet").clientWidth, s = w / 794; $("preview").style.transform = `scale(${s})`; $("preview").parentElement.style.height = 1123 * s + "px"; };
 const sheetSize = new ResizeObserver(fit); sheetSize.observe($("sheet"));
@@ -359,28 +359,28 @@ $("vars").append(...VARS.flatMap(([k, v]) => [el("dt", {textContent: k}), el("dd
 const put = (id, value) => { if ($(id).value !== String(value ?? "")) $(id).value = value ?? ""; };
 function showErrors() {
   for (const [key] of FIELDS) { const e = fieldError(key, P()[key] || ""); $(key + "_err").textContent = e; $(key).setAttribute("aria-invalid", Boolean(e)); }
-  $("footer_text_err").textContent = hasIban(P().footer_text || "") ? "bol.com faturada banka hesap numarası istemiyor." : "";
+  $("footer_text_err").textContent = hasIban(P().footer_text || "") ? "bol.com does not allow a bank account number on the invoice." : "";
   $("counter_err").textContent = C() ? counterError(C()) : "";
   $("sample").textContent = C() ? numberOf(C()) : "";
   $("template_err").textContent = draft.templates.main ? templateError(draft.templates.main.html) : "";
-  $("template_state").textContent = draft.templates.main ? "Kendi şablonun kullanılıyor." : "Varsayılan şablon kullanılıyor.";
+  $("template_state").textContent = draft.templates.main ? "Your own template is in use." : "The default template is in use.";
 }
 function drawProfiles() {
   const ids = Object.keys(draft.profiles);
   $("profiles").replaceChildren(...(ids.length > 1 ? ids.map(id => {
-    const p = draft.profiles[id], b = el("button", {type: "button", textContent: p.trade_name || p.legal_name || "Yeni profil"});
+    const p = draft.profiles[id], b = el("button", {type: "button", textContent: p.trade_name || p.legal_name || "New profile"});
     b.setAttribute("aria-pressed", id === active); b.onclick = () => { active = id; fill(); }; return b; }) : []),
-    el("button", {type: "button", textContent: "Başka bir satıcı ekle", onclick: addProfile}));
+    el("button", {type: "button", textContent: "Add another seller", onclick: addProfile}));
   $("danger").hidden = ids.length < 2; $("profile_delete_yes").hidden = true;
   $("series_box").hidden = ids.length < 2;
-  $("counter_id").replaceChildren(...Object.keys(draft.counters).map(id => el("option", {value: id, textContent: `${numberOf(draft.counters[id])} (${id})`})), el("option", {value: "+", textContent: "Yeni seri başlat"}));
+  $("counter_id").replaceChildren(...Object.keys(draft.counters).map(id => el("option", {value: id, textContent: `${numberOf(draft.counters[id])} (${id})`})), el("option", {value: "+", textContent: "Start a new series"}));
   $("counter_id").value = P().counter_id;
 }
 function drawEans() {
   $("eans").replaceChildren(...Object.entries(P().vat_overrides || {}).map(([ean, rate], i) => {
     const code = el("input", {id: "ean_" + i, value: ean, inputMode: "numeric", maxLength: 14, autocomplete: "off"}), pick = el("select", {id: "rate_" + i});
-    pick.append(el("option", {value: 9, textContent: "%9"}), el("option", {value: 21, textContent: "%21"})); pick.value = rate; pick.setAttribute("aria-label", "BTW oranı");
-    const row = el("div", {className: "ean"}, el("div", {}, el("label", {htmlFor: "ean_" + i, textContent: "EAN"}), code), pick, el("button", {type: "button", textContent: "Kaldır", onclick: () => { row.remove(); readEans(); }}));
+    pick.append(el("option", {value: 9, textContent: "9%"}), el("option", {value: 21, textContent: "21%"})); pick.value = rate; pick.setAttribute("aria-label", "VAT rate");
+    const row = el("div", {className: "ean"}, el("div", {}, el("label", {htmlFor: "ean_" + i, textContent: "EAN"}), code), pick, el("button", {type: "button", textContent: "Remove", onclick: () => { row.remove(); readEans(); }}));
     code.oninput = pick.onchange = readEans; return row; }));
 }
 function readEans() {
@@ -408,12 +408,12 @@ $("ean_add").onclick = () => {
   const n = document.querySelectorAll(".ean").length; P().vat_overrides = {...P().vat_overrides, "": 9}; drawEans(); $("ean_" + n)?.focus(); delete P().vat_overrides[""];
 };
 const unused = (group, stem) => { let n = 2; while (draft[group][stem + n] || base[group][stem + n]) n++; return stem + n; };
-function addProfile() { const id = unused("profiles", "profil-"); draft.profiles[id] = {...copy(NEW_PROFILE), counter_id: P().counter_id}; active = id; touched = true; fill(); $("bol_account_name").focus(); }
-$("counter_id").onchange = e => { let id = e.target.value; if (id === "+") { id = unused("counters", "seri-"); draft.counters[id] = {...newCounter(), prefix: ""}; } P().counter_id = id; fill(); edited(); };
+function addProfile() { const id = unused("profiles", "profile-"); draft.profiles[id] = {...copy(NEW_PROFILE), counter_id: P().counter_id}; active = id; touched = true; fill(); $("bol_account_name").focus(); }
+$("counter_id").onchange = e => { let id = e.target.value; if (id === "+") { id = unused("counters", "series-"); draft.counters[id] = {...newCounter(), prefix: ""}; } P().counter_id = id; fill(); edited(); };
 $("profile_delete").onclick = () => { $("profile_delete_yes").hidden = false; };
 $("profile_delete_yes").onclick = async () => {
   const id = active, logo = base.profiles[id]?.logo_asset;
-  try { if (base.profiles[id]) await db.doc("profiles/" + id).delete(); } catch (e) { return showState("Profil silinemedi: " + e.message, true); }
+  try { if (base.profiles[id]) await db.doc("profiles/" + id).delete(); } catch (e) { return showState("The profile could not be deleted: " + e.message, true); }
   delete draft.profiles[id]; delete base.profiles[id]; delete newLogo[id]; active = Object.keys(draft.profiles)[0];
   await dropLogo(logo); fill();
 };
@@ -431,7 +431,7 @@ $("logo_file").onchange = async e => {
     let data = box.toDataURL("image/png");
     if (data.length > 700000) { g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, box.width, box.height); data = box.toDataURL("image/jpeg", .9); }
     newLogo[active] = data; $("logo_err").textContent = ""; edited();
-  } catch { $("logo_err").textContent = "Bu dosya açılamadı. PNG, JPG veya SVG dene."; }
+  } catch { $("logo_err").textContent = "This file could not be opened. Try a PNG, JPG or SVG."; }
   finally { URL.revokeObjectURL(url); }
 };
 $("logo_remove").onclick = () => { delete newLogo[active]; P().logo_asset = null; edited(); };
@@ -446,21 +446,21 @@ async function checkCounter(id) {
   const now = (await db.doc("counters/" + id).get()).data();
   if (now && base.counters[id] && now.next !== base.counters[id].next) {
     base.counters[id] = copy(now); c.next = now.next; fill();
-    throw new Error("Bu arada yeni bir fatura numarası verildi. Güncel sayıyı yükledim, kontrol edip yeniden kaydet.");
+    throw new Error("A new invoice number was given out in the meantime. The current number is loaded now; check it and save again.");
   }
   const last = (await db.collection("numbers").where("prefix", "==", c.prefix).orderBy("seq", "desc").limit(1).get()).docs[0];
-  if (last && last.data().seq >= c.next) throw new Error(`${last.id} zaten kullanılmış. Bu önekle sıradaki sayı en az ${last.data().seq + 1} olmalı.`);
+  if (last && last.data().seq >= c.next) throw new Error(`${last.id} is already used. With this prefix the next number must be at least ${last.data().seq + 1}.`);
 }
 $("save").onclick = async () => {
-  busy = true; showState("Kaydediliyor.");
+  busy = true; showState("Saving.");
   const oldLogos = [];
   try {
     const list = changes();
-    if (draft.templates.main) { const error = templateError(draft.templates.main.html); if (error) { $("template_box").open = true; throw new Error("Şablon kaydedilmedi. " + error); } }
+    if (draft.templates.main) { const error = templateError(draft.templates.main.html); if (error) { $("template_box").open = true; throw new Error("The template was not saved. " + error); } }
     for (const [group, id] of list) if (group === "counters") await checkCounter(id);
     for (const [group, id] of list) {
       if (group === "profiles" && newLogo[id]) {
-        if (!assets) throw new Error("Logo bu görünümde yüklenemiyor. Sayfayı claude.ai'da aç.");
+        if (!assets) throw new Error("The logo cannot be uploaded in this view. Open the page on claude.ai.");
         const [head, body] = newLogo[id].split(","), type = head.match(/:(.*?);/)[1];
         const saved = await assets.upload(new Blob([Uint8Array.from(atob(body), c => c.charCodeAt(0))], {type}));
         logoCache[saved.id] = Promise.resolve(newLogo[id]);
@@ -472,8 +472,8 @@ $("save").onclick = async () => {
       if (value) base[group][id] = copy(value); else delete base[group][id];
     }
     for (const id of oldLogos) await dropLogo(id);
-    busy = false; drawProfiles(); showState("Kaydedildi.");
-  } catch (e) { busy = false; showState(e.message || "Kaydedilemedi, yeniden dene.", true); }
+    busy = false; drawProfiles(); showState("Saved.");
+  } catch (e) { busy = false; showState(e.message || "Not saved, please try again.", true); }
 };
 
 // --- live data ---
@@ -493,15 +493,15 @@ function drawInvoices(snap) {
   const rows = snap.docs.map(d => ({order: d.id, ...d.data()}));
   $("none").hidden = rows.length > 0; $("invoices").hidden = !rows.length;
   const euro = new Intl.NumberFormat("nl-NL", {style: "currency", currency: "EUR"});
-  $("invoices").tBodies[0].replaceChildren(...rows.map(r => el("tr", {}, ...[["Numara", r.invoice_number], ["Sipariş", r.order], ["Fatura tarihi", r.invoice_date], ["Toplam", euro.format(+r.total_incl)], ["Durum", r.status === "created" ? "Oluşturuldu" : "Numara ayrıldı, PDF yok"]]
+  $("invoices").tBodies[0].replaceChildren(...rows.map(r => el("tr", {}, ...[["Number", r.invoice_number], ["Order", r.order], ["Invoice date", r.invoice_date], ["Total", euro.format(+r.total_incl)], ["Status", r.status === "created" ? "Made" : "Number reserved, no PDF"]]
     .map(([l, v]) => { const td = el("td", {textContent: v}); td.dataset.l = l; return td; }))));
 }
 async function start(saved) {
   if (saved?.draft) { ({draft, base, newLogo, active, touched} = saved); }
   fill();
   document.querySelectorAll(".form input, .form select, .form textarea, .form button").forEach(e => { e.disabled = true; });
-  const late = setTimeout(() => { if (!ready) $("ready").textContent = "Kayıtlı ayarlara henüz ulaşılamadı. Bağlantı gelince açılacak."; }, 10000);
-  const fail = e => { clearTimeout(late); if (!ready) $("ready").textContent = "Kayıtlı ayarlar açılamadı. Sayfayı claude.ai'da, kendi hesabınla aç."; else showState("Bağlantı koptu, sayfayı yenile. " + (e?.message || ""), true); };
+  const late = setTimeout(() => { if (!ready) $("ready").textContent = "Your saved settings cannot be reached yet. The page opens once there is a connection."; }, 10000);
+  const fail = e => { clearTimeout(late); if (!ready) $("ready").textContent = "Your saved settings could not be opened. Open the page on claude.ai with your own account."; else showState("The connection was lost, reload the page. " + (e?.message || ""), true); };
   [db, assets] = await Promise.all([window.claude?.use("db"), window.claude?.use("assets")]);
   if (!db) return fail();
   const waiting = new Set(["profiles", "counters", "templates"]);

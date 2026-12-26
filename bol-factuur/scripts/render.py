@@ -25,8 +25,8 @@ DEFAULT_TEMPLATE = ROOT / "templates" / "factuur.html"
 MAX_BYTES = 2_000_000  # bol.com accepts at most 2 MB
 CSP = ('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
        'style-src \'unsafe-inline\'; img-src data:; font-src data:">')
-NO_ENGINE = ("PDF motoru yok: Chrome veya Chromium bulunamadı. "
-             "Yerine `python3 -m pip install weasyprint==70.0` kurulabilir.")
+NO_ENGINE = ("No PDF engine: Chrome or Chromium was not found. "
+             "`python3 -m pip install weasyprint==70.0` can be used instead.")
 
 IBAN = re.compile(r"(?<![A-Z0-9])[A-Z]{2}\d{2}(?:[A-Z0-9]{11,30}|(?: [A-Z0-9]{4}){2,7}(?: [A-Z0-9]{1,4})?)(?![A-Z0-9])")
 
@@ -73,20 +73,20 @@ def required_fields(c):
     """(label, text) of everything that must be readable on the invoice."""
     s, k, i = c["seller"], c["customer"], c["invoice"]
     fields = [
-        ("satıcı yasal adı", s["legal_name"]), ("satıcı adresi", s["street"]), ("satıcı posta kodu", s["postcode"]),
-        ("satıcı şehri", s["city"]), ("satıcı iletişim bilgisi", s["email"] or s["phone"]),
-        ("KVK numarası", s["kvk"]), ("BTW kimlik numarası", s["vat_id"]),
-        ("müşteri adı", k["name"]), ("müşteri adresi", k["street"]), ("müşteri posta kodu ve şehri", k["postcode_city"]),
-        ("müşteri ülkesi", k["country"]), ("müşteri KVK numarası", k["kvk"]), ("müşteri BTW numarası", k["vat_id"]),
-        ("fatura numarası", i["number"]), ("fatura tarihi", i["date"]), ("teslimat tarihi", i["delivery_date"]),
-        ("bol sipariş numarası", i["order_number"]),
-        ("BTW hariç toplam", c["totals"]["net"]), ("BTW dahil toplam", c["totals"]["gross"]),
+        ("seller legal name", s["legal_name"]), ("seller address", s["street"]), ("seller postcode", s["postcode"]),
+        ("seller city", s["city"]), ("seller contact details", s["email"] or s["phone"]),
+        ("KVK number", s["kvk"]), ("VAT identification number", s["vat_id"]),
+        ("customer name", k["name"]), ("customer address", k["street"]), ("customer postcode and city", k["postcode_city"]),
+        ("customer country", k["country"]), ("customer KVK number", k["kvk"]), ("customer VAT number", k["vat_id"]),
+        ("invoice number", i["number"]), ("invoice date", i["date"]), ("delivery date", i["delivery_date"]),
+        ("bol order number", i["order_number"]),
+        ("total excluding VAT", c["totals"]["net"]), ("total including VAT", c["totals"]["gross"]),
     ]
     for line in c["lines"]:
-        fields += [("ürün açıklaması", line["title"]), ("adet", line["quantity"]),
-                   ("BTW hariç birim fiyat", line["unit_net"]), ("BTW hariç satır tutarı", line["net"])]
+        fields += [("product description", line["title"]), ("quantity", line["quantity"]),
+                   ("unit price excluding VAT", line["unit_net"]), ("line amount excluding VAT", line["net"])]
     for group in c["vat_groups"]:
-        fields += [("BTW oranı", group["rate"]), ("BTW tutarı", group["vat"])]
+        fields += [("VAT rate", group["rate"]), ("VAT amount", group["vat"])]
     return [(label, text) for label, text in fields if text]
 
 
@@ -96,9 +96,9 @@ def check_html(html, context):
     text = " ".join(" ".join(parser.parts).split())
     missing = {label: None for label, value in required_fields(context) if " ".join(value.split()) not in text}
     if missing:
-        raise TemplateProblem("şablonda zorunlu alan eksik: " + ", ".join(missing))
+        raise TemplateProblem("required fields missing from the template: " + ", ".join(missing))
     if find_iban("\n".join(" ".join(p.split()) for p in parser.parts)):
-        raise TemplateProblem("faturada banka hesap numarası (IBAN) olmamalı")
+        raise TemplateProblem("the invoice may not show a bank account number (IBAN)")
 
 
 # --- HTML ------------------------------------------------------------------
@@ -112,7 +112,7 @@ def load_template(path):
     except (json.JSONDecodeError, AttributeError, KeyError, TypeError):
         pass
     if not isinstance(text, str) or "<" not in text:
-        raise TemplateProblem("şablon dosyası boş veya HTML değil")
+        raise TemplateProblem("the template file is empty or not HTML")
     return text
 
 
@@ -125,7 +125,7 @@ def logo_data_uri(path):
     elif b"<svg" in data[:2000].lower():
         kind = "image/svg+xml"
     else:
-        raise TemplateProblem("logo PNG, JPG veya SVG olmalı")
+        raise TemplateProblem("the logo must be PNG, JPG or SVG")
     return f"data:{kind};base64,{base64.b64encode(data).decode()}"
 
 
@@ -135,7 +135,7 @@ def build_html(context, template=None, logo=None):
         from jinja2 import StrictUndefined, TemplateError
         from jinja2.sandbox import SandboxedEnvironment
     except ImportError as error:
-        raise TemplateProblem("Jinja2 kurulu değil: `python3 -m pip install jinja2==3.1.6`") from error
+        raise TemplateProblem("Jinja2 is not installed: `python3 -m pip install jinja2==3.1.6`") from error
     if template is None:
         template = DEFAULT_TEMPLATE.read_text(encoding="utf-8")
     context = {**context, "seller": {**context["seller"], "logo": logo or ""}}
@@ -147,7 +147,7 @@ def build_html(context, template=None, logo=None):
     check_html(html, context)
     head = re.search(r"<head[^>]*>", html, re.I)
     if not head:
-        raise TemplateProblem("şablonda <head> bölümü yok")
+        raise TemplateProblem("the template has no <head>")
     return html[:head.end()] + CSP + html[head.end():]
 
 
@@ -190,9 +190,9 @@ def _chrome_pdf(chrome, html, target):
         try:
             done = subprocess.run([*command, page.as_uri()], capture_output=True, text=True, timeout=90)
         except subprocess.TimeoutExpired as error:
-            raise RuntimeError("Chrome 90 saniyede yanıt vermedi") from error
+            raise RuntimeError("Chrome did not respond within 90 seconds") from error
         if not target.exists():
-            raise RuntimeError("Chrome PDF üretemedi: " + done.stderr.strip()[-500:])
+            raise RuntimeError("Chrome could not make the PDF: " + done.stderr.strip()[-500:])
 
 
 def _weasy_pdf(html, target):
@@ -216,10 +216,10 @@ def write_pdf(html, target):
     size = target.stat().st_size
     if not target.read_bytes().startswith(b"%PDF-"):
         target.unlink()
-        raise RuntimeError("çıktı geçerli bir PDF değil")
+        raise RuntimeError("the output is not a valid PDF")
     if size > MAX_BYTES:
         target.unlink()
-        raise RuntimeError(f"PDF {size / 1e6:.1f} MB; bol.com en fazla 2 MB kabul ediyor. Daha küçük bir logo kullan")
+        raise RuntimeError(f"the PDF is {size / 1e6:.1f} MB; bol.com accepts at most 2 MB. Use a smaller logo")
     return target, size
 
 
@@ -244,7 +244,7 @@ def main(argv=None):
             return 0
         plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
         if plan["logo_asset"] and not args.logo and not args.no_logo:
-            raise RuntimeError(f"profilde logo var ({plan['logo_asset']}); --logo ile dosyasını ver")
+            raise RuntimeError(f"the profile has a logo ({plan['logo_asset']}); pass its file with --logo")
         html = build_html(plan["context"], template, logo_data_uri(args.logo) if args.logo else None)
         target, size = write_pdf(html, Path(args.out_dir) / plan["filename"])
     except (OSError, ValueError, KeyError, RuntimeError, TemplateProblem) as error:

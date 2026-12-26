@@ -6,7 +6,8 @@ and prints one JSON object. The skill sends the returned `reserve_ops` to the
 settings artifact unchanged, so no numbering decision is left to the model.
 
 Exit codes: 0 = ok, 2 = needs input or blocked (see `issues`), 1 = usage error.
-Messages are Turkish because they are shown to the user; codes are stable.
+Messages are plain English; the skill passes them on in the user's language.
+Codes are stable.
 """
 
 import argparse
@@ -183,32 +184,32 @@ def check_profile(profile, issues):
     footer = "\n".join(" ".join(line.split()) for line in
                        str(profile.get("footer_text") or "").strip().splitlines())
 
-    labels = {"legal_name": "yasal ad", "street": "sokak ve numara", "postcode": "posta kodu",
-              "city": "şehir", "kvk": "KVK numarası", "vat_id": "BTW kimlik numarası"}
+    labels = {"legal_name": "legal name", "street": "street and number", "postcode": "postcode",
+              "city": "city", "kvk": "KVK number", "vat_id": "VAT identification number"}
     missing = [label for key, label in labels.items() if not p[key]]
     if not p["email"] and not p["phone"]:
-        missing.append("e-posta veya telefon")
+        missing.append("email or phone")
     if missing:
-        issues.block("seller_incomplete", "Ayarlarda eksik satıcı bilgisi: " + ", ".join(missing)
-                     + ". Ayarlar sayfasında doldurulmalı.")
+        issues.block("seller_incomplete", "Seller details missing in the settings: " + ", ".join(missing)
+                     + ". Fill them in on the settings page.")
 
     if p["street"] and re.match(r"(postbus|p\.?\s?o\.?\s?box|antwoordnummer)\b", p["street"], re.I):
-        issues.block("seller_po_box", "Faturada fiili adres olmalı, yalnızca posta kutusu yetmez.")
+        issues.block("seller_po_box", "The invoice needs a physical address; a PO box is not enough.")
     if p["kvk"]:
         p["kvk"] = re.sub(r"[\s.]", "", p["kvk"])
         if not re.fullmatch(r"\d{8}", p["kvk"]):
-            issues.block("seller_kvk", "KVK numarası 8 rakam olmalı.")
+            issues.block("seller_kvk", "The KVK number must have 8 digits.")
     if p["vat_id"]:
         p["vat_id"] = re.sub(r"[\s.\-]", "", p["vat_id"]).upper()
         if not re.fullmatch(r"NL\d{9}B\d{2}", p["vat_id"]):
-            issues.block("seller_vat_id", "BTW kimlik numarası NL123456789B01 biçiminde olmalı.")
+            issues.block("seller_vat_id", "The VAT identification number must look like NL123456789B01.")
         elif not valid_vat_checksum(p["vat_id"]):
-            issues.warn("seller_vat_checksum", "BTW kimlik numarasının kontrol hanesi tutmuyor. "
-                        "Yazım hatası olabilir, kullanıcıya kontrol ettir.")
+            issues.warn("seller_vat_checksum", "The check digits of the VAT identification number are wrong. "
+                        "It may contain a typo; ask the user to check it.")
     for text in (footer, p["website"], p["trade_name"], p["legal_name"]):
         if text and render.find_iban(text):
-            issues.block("iban", "bol.com faturada banka hesap numarası istemiyor. "
-                         "Ayarlardaki metinlerden IBAN çıkarılmalı.")
+            issues.block("iban", "bol.com does not allow a bank account number on the invoice. "
+                         "Remove the IBAN from the texts in the settings.")
             break
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", p["accent_color"] or ""):
         p["accent_color"] = "#1a1a1a"
@@ -228,12 +229,12 @@ def check_profile(profile, issues):
 def select_profile(profiles, bol_account, profile_id, issues):
     """Pick by explicit id, else by the account name on the page. Never guess."""
     if not profiles:
-        issues.block("no_profile", "Ayarlarda satıcı profili yok. Önce ayarlar sayfası doldurulmalı.")
+        issues.block("no_profile", "There is no seller profile yet. Fill in the settings page first.")
         return None
     if profile_id:
         if profile_id in profiles:
             return profile_id
-        issues.block("unknown_profile", f"'{profile_id}' adlı profil yok. Mevcut: {', '.join(profiles)}.")
+        issues.block("unknown_profile", f"There is no profile '{profile_id}'. Available: {', '.join(profiles)}.")
         return None
 
     def fold(text):
@@ -242,9 +243,9 @@ def select_profile(profiles, bol_account, profile_id, issues):
             if fold(bol_account) and fold(d["data"].get("bol_account_name")) == fold(bol_account)]
     if len(hits) == 1:
         return hits[0]
-    options = "; ".join(f"{i} = {clean(d['data'].get('legal_name')) or '(adsız)'}" for i, d in profiles.items())
-    issues.ask("profile", f"Sayfadaki hesap adı ('{clean(bol_account) or 'okunamadı'}') tek bir profille "
-               f"eşleşmiyor. Hangi satıcı profili kullanılsın? {options}", "--profile-id <id>")
+    options = "; ".join(f"{i} = {clean(d['data'].get('legal_name')) or '(no name)'}" for i, d in profiles.items())
+    issues.ask("profile", f"The account name on the page ('{clean(bol_account) or 'unreadable'}') does not match "
+               f"exactly one profile. Which seller profile should be used? {options}", "--profile-id <id>")
     return None
 
 
@@ -295,27 +296,27 @@ def read_request(raw, issues):
                 raise ValueError(text)
             return int(text)
         r["lines"].append({
-            "title": take("title", source=item, label=f"satır {n} title"),
+            "title": take("title", source=item, label=f"line {n} title"),
             "ean": take("ean", source=item, required=False) or "",
-            "quantity": take("quantity", quantity, source=item, label=f"satır {n} quantity"),
-            "unit": take("unit_incl", parse_money, source=item, label=f"satır {n} unit_incl"),
-            "gross": take("total_incl", parse_money, source=item, label=f"satır {n} total_incl"),
+            "quantity": take("quantity", quantity, source=item, label=f"line {n} quantity"),
+            "unit": take("unit_incl", parse_money, source=item, label=f"line {n} unit_incl"),
+            "gross": take("total_incl", parse_money, source=item, label=f"line {n} total_incl"),
         })
     if bad:
-        issues.ask("unreadable", "Sayfadan okunamayan veya geçersiz alanlar: " + ", ".join(bad)
-                   + ". Tahmin etme; sayfayı yeniden oku ya da kullanıcıya sor.", "request.json")
+        issues.ask("unreadable", "Fields that could not be read from the page or are invalid: " + ", ".join(bad)
+                   + ". Do not guess; read the page again or ask the user.", "request.json")
         return r, False
 
     for n, line in enumerate(r["lines"], 1):
         if line["unit"] * line["quantity"] != line["gross"]:
-            issues.block("line_total", f"Satır {n}: {line['quantity']} x {fmt_eur(line['unit'])} = "
-                         f"{fmt_eur(line['unit'] * line['quantity'])}, sayfada {fmt_eur(line['gross'])} yazıyor.")
+            issues.block("line_total", f"Line {n}: {line['quantity']} x {fmt_eur(line['unit'])} = "
+                         f"{fmt_eur(line['unit'] * line['quantity'])}, but the page says {fmt_eur(line['gross'])}.")
     total = sum(line["gross"] for line in r["lines"])
     if total != r["total"]:
-        issues.block("order_total", f"Satırların toplamı {fmt_eur(total)}, sipariş toplamı {fmt_eur(r['total'])}. "
-                     "Fark kullanıcıya gösterilmeli.")
+        issues.block("order_total", f"The lines add up to {fmt_eur(total)}, the order total is {fmt_eur(r['total'])}. "
+                     "Show the difference to the user.")
     if r["total"] <= 0:
-        issues.block("zero_total", "Sipariş toplamı sıfır. Bu durum için otomatik fatura üretilmiyor.")
+        issues.block("zero_total", "The order total is zero. No automatic invoice is made in that case.")
     return r, True
 
 
@@ -323,19 +324,19 @@ def check_customer_country(r, has_rate_override, confirmed, issues):
     """Cases where Dutch VAT is not self-evident. Returns True for NL rates."""
     vat_country = r["vat"][:2] if r["vat"] and r["vat"][:2].isalpha() else None
     if r["country"] == "BE" and r["vat"]:
-        issues.block("be_peppol", "Müşteri Belçikalı ve BTW numarası var. 1 Ocak 2026'dan beri bu müşterilere "
-                     "Peppol e-fatura gerekebiliyor, PDF üretilmedi ve numara harcanmadı. Muhasebe programından "
-                     "ya da bir Peppol erişim noktasından gönderilmeli.")
+        issues.block("be_peppol", "The customer is in Belgium and has a VAT number. Since 1 January 2026 such customers may "
+                     "need a Peppol e-invoice, so no PDF was made and no number was used. Send it from accounting "
+                     "software or through a Peppol access point.")
         return False
     foreign_vat = r["vat"] and (r["country"] != "NL" or (vat_country and vat_country != "NL"))
     if foreign_vat and "foreign_vat" not in confirmed:
-        issues.ask("foreign_vat", f"Müşterinin yabancı BTW kaydı olabilir (ülke {r['country']}, BTW no {r['vat']}). "
-                   "Topluluk içi teslimat (%0) söz konusuysa bu eklenti fatura üretmez; muhasebeciye danışılmalı. "
-                   "Yalnızca kullanıcı BTW'li normal fatura istediğini açıkça söylerse devam et.",
-                   "--confirm foreign_vat --vat-rate <oran>")
+        issues.ask("foreign_vat", f"The customer may be VAT-registered abroad (country {r['country']}, VAT number {r['vat']}). "
+                   "This plugin does not make 0% intra-Community invoices; an accountant should decide on those. "
+                   "Continue only if the user explicitly wants a normal invoice with VAT.",
+                   "--confirm foreign_vat --vat-rate <rate>")
     elif r["country"] != "NL" and not has_rate_override:
-        issues.ask("foreign_rate", f"Müşteri ülkesi {r['country']}. Hangi BTW oranı uygulanmalı? "
-                   "(Uzaktan satışta/OSS genelde müşteri ülkesinin oranı geçerlidir.)", "--vat-rate <oran>")
+        issues.ask("foreign_rate", f"The customer's country is {r['country']}. Which VAT rate applies? "
+                   "(For distance sales under OSS it is usually the rate of the customer's country.)", "--vat-rate <rate>")
     return r["country"] == "NL"
 
 
@@ -349,16 +350,16 @@ def assign_rates(r, profile, overrides, domestic, issues):
         try:
             rate = parse_rate(chosen)
         except (InvalidOperation, ValueError):
-            issues.block("vat_rate", "Ayarlarda geçerli bir varsayılan BTW oranı yok.")
+            issues.block("vat_rate", "The settings have no valid default VAT rate.")
             return False
         if rate == 0:
-            issues.block("vat_zero", "%0 BTW'li fatura özel açıklama gerektirir ve bu eklentide desteklenmiyor.")
+            issues.block("vat_zero", "An invoice with 0% VAT needs a special statement and is not supported by this plugin.")
             return False
         if domestic and rate not in NL_RATES:
-            issues.block("vat_rate", f"Hollanda için BTW oranı 9 veya 21 olmalı, {fmt_rate(rate)} verildi.")
+            issues.block("vat_rate", f"The VAT rate for the Netherlands must be 9 or 21, got {fmt_rate(rate)}.")
             return False
         if not 0 < rate <= MAX_FOREIGN_RATE:
-            issues.block("vat_rate", f"BTW oranı geçersiz: {fmt_rate(rate)}.")
+            issues.block("vat_rate", f"Invalid VAT rate: {fmt_rate(rate)}.")
             return False
         line["rate"] = rate
     return True
@@ -389,12 +390,12 @@ def split_vat(lines):
 def format_number(counter):
     prefix = str(counter.get("prefix") or "")
     if not re.fullmatch(r"[A-Za-z0-9._-]{0,20}", prefix):
-        raise ValueError("önekte yalnızca harf, rakam, nokta, tire ve alt çizgi olabilir")
+        raise ValueError("the prefix may only contain letters, digits, dots, hyphens and underscores")
     nxt, padding = counter.get("next"), counter.get("padding", 4)
     if type(nxt) is not int or nxt < 1:
-        raise ValueError("sıradaki numara 1 veya daha büyük bir tam sayı olmalı")
+        raise ValueError("the next number must be a whole number of 1 or more")
     if type(padding) is not int or not 1 <= padding <= 10:
-        raise ValueError("hane sayısı 1 ile 10 arasında olmalı")
+        raise ValueError("the number of digits must be between 1 and 10")
     return f"{prefix}{nxt:0{padding}d}"
 
 
@@ -415,15 +416,15 @@ def plan_number(r, profile_id, profile, counters, existing, delivery, today, con
             old_total = Decimal(str(old["total_incl"])).quantize(CENT)
             number, version, done = old["invoice_number"], existing["version"], old["status"] == "created"
         except (KeyError, ValueError, InvalidOperation):
-            issues.block("bad_record", f"{path} kaydı eksik veya bozuk. Ayarlar sayfasından kontrol edilmeli.")
+            issues.block("bad_record", f"The record {path} is incomplete or damaged. Check it on the settings page.")
             return None
         if version is None:
-            issues.block("no_version", f"{path} kaydının sürümü verilmedi. Kaydı sürümüyle birlikte yeniden oku.")
+            issues.block("no_version", f"The version of {path} is missing. Read the record again with its version.")
             return None
         if done and old_total != r["total"] and "total_changed" not in confirmed:
-            issues.ask("total_changed", f"Bu sipariş için {number} numaralı fatura {fmt_eur(old_total)} tutarla "
-                       f"zaten oluşturulmuş, sayfada şimdi {fmt_eur(r['total'])} yazıyor. İlk fatura gönderildiyse "
-                       "düzeltme için creditfactuur gerekir. Aynı numarayla yeniden üretilsin mi?",
+            issues.ask("total_changed", f"Invoice {number} was already made for this order with a total of {fmt_eur(old_total)}, "
+                       f"but the page now says {fmt_eur(r['total'])}. If the first invoice was sent, a correction needs "
+                       "a credit note (creditfactuur). Make it again with the same number?",
                        "--confirm total_changed")
             return None
         changes = {k: v for k, v in (("delivery_date", fmt_date(delivery)), ("total_incl", float(r["total"])))
@@ -436,22 +437,22 @@ def plan_number(r, profile_id, profile, counters, existing, delivery, today, con
     counter_id = clean(profile.get("counter_id")) or "main"
     counter = counters.get(counter_id)
     if not counter:
-        issues.block("no_counter", f"'{counter_id}' sayacı yok. Ayarlar sayfasında numara biçimi kaydedilmeli.")
+        issues.block("no_counter", f"There is no counter '{counter_id}'. Save the number format on the settings page.")
         return None
     if counter["version"] is None:
-        issues.block("no_version", "Sayacın sürümü verilmedi. Sayacı sürümüyle birlikte yeniden oku.")
+        issues.block("no_version", "The version of the counter is missing. Read the counter again with its version.")
         return None
     try:
         number = format_number(counter["data"])
     except ValueError as error:
-        issues.block("bad_counter", f"Sayaç ayarı geçersiz: {error}.")
+        issues.block("bad_counter", f"Invalid counter setting: {error}.")
         return None
     prefix, seq = str(counter["data"].get("prefix") or ""), counter["data"]["next"]
     year = re.search(r"(?<!\d)20\d\d(?!\d)", prefix)
     if year and int(year[0]) != today.year and "year_prefix" not in confirmed:
-        issues.ask("year_prefix", f"Numara öneki '{prefix}', fatura tarihi ise {today.year}. Yeni yıl için ayarlar "
-                   "sayfasında önek ve sıradaki numara değiştirilsin mi, yoksa bu seriyle devam mı?",
-                   "ayarlar sayfası ya da --confirm year_prefix")
+        issues.ask("year_prefix", f"The number prefix is '{prefix}', but the invoice date is in {today.year}. Change the "
+                   "prefix and next number on the settings page for the new year, or continue this series?",
+                   "settings page, or --confirm year_prefix")
         return None
     return {
         "number": number, "invoice_date": today, "reused": False,
@@ -501,7 +502,7 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
         profile_id = existing["data"].get("profile_id")
     chosen = select_profile(profiles, r["bol_account"], profile_id, issues)
     if existing and chosen and existing["data"].get("profile_id") not in (None, chosen):
-        issues.block("profile_changed", "Bu siparişin numarası başka bir satıcı profiliyle ayrılmış: "
+        issues.block("profile_changed", "The number of this order was reserved with another seller profile: "
                      f"{existing['data']['profile_id']}.")
     profile = profiles[chosen]["data"] if chosen else {}
     seller = check_profile(profile, issues) if chosen else None
@@ -509,8 +510,8 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
     delivery = None
     given = delivery_date or (existing and existing["data"].get("delivery_date"))
     if not given:
-        issues.ask("delivery_date", "Teslimat tarihi sayfada yok. Ürün ne zaman teslim edildi? "
-                   "Sipariş tarihini sessizce kullanma.", "--delivery-date GG-AA-YYYY")
+        issues.ask("delivery_date", "The delivery date is not on the page. When was the order delivered? "
+                   "Do not silently use the order date.", "--delivery-date DD-MM-YYYY")
     else:
         try:
             delivery = parse_date(given)
@@ -518,8 +519,8 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
                 raise ValueError(given)
         except ValueError:
             delivery = None
-            issues.ask("delivery_date", f"Teslimat tarihi geçersiz: '{given}'. GG-AA-YYYY biçiminde, sipariş "
-                       "tarihinden önce ve bugünden sonra olmamalı.", "--delivery-date GG-AA-YYYY")
+            issues.ask("delivery_date", f"Invalid delivery date: '{given}'. Use DD-MM-YYYY, not before the order "
+                       "date and not after today.", "--delivery-date DD-MM-YYYY")
 
     groups = None
     if readable:
@@ -527,7 +528,7 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
         if chosen and assign_rates(r, profile, vat_rates or {}, domestic, issues):
             groups = split_vat(r["lines"])
         if r["country"] == "NL" and not re.match(r"\d{4} ?[A-Za-z]{2} \S", r["postcode_city"]):
-            issues.warn("postcode", f"Müşteri posta kodu alışılmadık: '{r['postcode_city']}'. Sayfayla karşılaştır.")
+            issues.warn("postcode", f"Unusual customer postcode: '{r['postcode_city']}'. Compare it with the page.")
     if check_engine and not render.find_engine():
         issues.block("no_pdf_engine", render.NO_ENGINE)
 
@@ -548,12 +549,12 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
         try:
             render.build_html(context, template)
         except render.TemplateProblem as error:
-            issues.block("template", f"Fatura şablonu kullanılamıyor: {error}")
+            issues.block("template", f"The invoice template cannot be used: {error}")
             plan = None
         month = delivery.month % 12 + 1
         deadline = dt.date(delivery.year + (delivery.month == 12), month, 15)
         if numbering["invoice_date"] > deadline:
-            issues.warn("late", f"Yasal son tarih {fmt_date(deadline)} idi (teslimattan sonraki ayın 15'i).")
+            issues.warn("late", f"The legal deadline was {fmt_date(deadline)} (the 15th of the month after delivery).")
 
     result = {"status": issues.status, "issues": issues.items, "warnings": issues.warnings}
     if plan:

@@ -252,7 +252,7 @@ class Template(unittest.TestCase):
         self.assertIn("{{ seller.kvk }} &lt;b&gt;x&lt;/b&gt;", html)
 
     def test_custom_template_must_keep_legal_fields(self):
-        with self.assertRaisesRegex(render.TemplateProblem, "teslimat tarihi"):
+        with self.assertRaisesRegex(render.TemplateProblem, "delivery date"):
             render.build_html(self.context, self.source.replace("{{ invoice.delivery_date }}", ""))
 
     def test_custom_template_may_not_print_an_iban(self):
