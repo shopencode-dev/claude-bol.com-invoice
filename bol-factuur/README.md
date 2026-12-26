@@ -25,7 +25,7 @@ You can also just ask in your own words. The invoice request is a page like `htt
 
 | Section | What you do there |
 |---|---|
-| Seller details | Legal name, address, KVK number, VAT ID and contact details, checked as you type |
+| Seller details | Legal name, address, KVK number, VAT numbers, OSS and contact details, checked as you type |
 | Logo and style | Upload a PNG, JPG or SVG logo, choose a colour, and add a footer text in Dutch and French |
 | Next invoice number | Prefix, number and digits, for example `2026-0001` |
 | VAT rates | A default for the Netherlands and one for Belgium, with exceptions per product by EAN |
@@ -42,7 +42,14 @@ One template serves both languages. Headings come from label fields such as `{{ 
 
 ## Customers in Belgium
 
-An order for Belgium gets a normal invoice with Belgian VAT, as under the One Stop Shop (OSS). The default is 21%; choose another rate, or a rate per product, on the settings page. If you do not use OSS and charge Dutch VAT, you can choose 9% there too.
+An order for Belgium gets a normal invoice with Belgian VAT. The default is 21%; choose another rate, or a rate per product, on the settings page. The OSS checkbox there decides which of your VAT numbers is printed:
+
+| I use OSS (One Stop Shop) | Customer in the Netherlands | Customer in Belgium |
+|---|---|---|
+| On (default) | Dutch VAT number | Dutch VAT number |
+| Off | Dutch VAT number | Your Belgian VAT number |
+
+With OSS off and no Belgian VAT number filled in, Claude makes no invoice for Belgium and asks you to add the number. Invoices for the Netherlands still work. If you have no Belgian VAT number and charge Dutch VAT in Belgium, leave the checkbox on and choose the Dutch rates for Belgium.
 
 This also applies to a Belgian customer with a VAT number, and Claude then mentions that it is not a 0% intra-Community invoice. OSS itself covers sales to consumers, so check with your accountant how you report sales to businesses. The plugin is for sellers established in the Netherlands. If your company also has an establishment in Belgium, Belgian e-invoicing through Peppol may be required.
 

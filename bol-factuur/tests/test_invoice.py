@@ -211,6 +211,31 @@ class Stops(unittest.TestCase):
             self.assertEqual(len(result["reserve_ops"]), 3)
         self.assertEqual(codes(Store().prepare(self.belgian(customer_vat="DE123456789"))[0]), ["foreign_vat"])
 
+    def test_oss_decides_which_vat_number_is_printed(self):
+        def printed(store, r):
+            result, plan = store.prepare(r)
+            self.assertEqual(result["status"], "ok", result["issues"])
+            return plan["context"]["seller"]["vat_id"]
+        dutch, belgian = "NL123456789B13", "BE0123456749"
+        for on in ({}, {"oss": True, "vat_id_be": belgian}, {"oss": None}):
+            self.assertEqual([printed(Store(**on), r) for r in (request(), self.belgian())], [dutch, dutch], on)
+        for typed in ("BE 0123.456.749", "0123456749"):
+            store = Store(oss=False, vat_id_be=typed)
+            self.assertEqual([printed(store, r) for r in (request(), self.belgian())], [dutch, belgian], typed)
+            french = self.belgian(language="fr French", customer_vat="BE0123456749")
+            self.assertEqual(printed(store, french), belgian)
+
+    def test_belgian_vat_number_is_needed_only_for_belgium(self):
+        for number, code in (("", "seller_vat_id_be"), ("NL123456789B13", "seller_vat_id_be"), ("BE2123456789", "seller_vat_id_be")):
+            store = Store(oss=False, vat_id_be=number)
+            self.assertEqual(codes(store.prepare(self.belgian())[0]), [code], number)
+            self.assertEqual(store.prepare()[0]["status"], "ok", number)
+        result, _ = Store(oss=False, vat_id_be="BE0123456789").prepare(self.belgian())
+        self.assertEqual((result["status"], [w["code"] for w in result["warnings"]]), ("ok", ["seller_vat_checksum"]))
+        issues = invoice.Issues()
+        invoice.check_profile({**invoice.SAMPLE_PROFILE, "oss": False}, issues)
+        self.assertEqual([i["code"] for i in issues.items], ["seller_vat_id_be"])
+
     def test_dutch_exception_is_not_used_for_belgium(self):
         ean = REQUEST["lines"][0]["ean"]
         store = Store(vat_overrides={ean: 9})

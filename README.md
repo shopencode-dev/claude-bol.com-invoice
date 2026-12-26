@@ -16,7 +16,7 @@ Talk to Claude in any language: English, Dutch, German, French, Turkish or which
 - **Picks the invoice language automatically**, Dutch or French, from the customer's language on the page.
 - **Prints the seller details a Dutch invoice needs:** legal name, address, KVK number, VAT identification number (btw-id) and contact details.
 - **Puts your logo on the invoice**, from a PNG, JPG or SVG file.
-- **Uses the right country's VAT rate:** Dutch *btw* for the Netherlands, Belgian VAT under OSS for Belgium.
+- **Uses the right VAT rate and number per country**, with OSS or with a separate Belgian VAT number.
 - **Splits VAT to the cent**, including orders with more than one rate.
 - **Numbers invoices sequentially.** An order keeps its number, and a number is never used twice.
 - **Lets you edit the HTML and CSS template** with a live A4 preview in both languages.
@@ -75,7 +75,7 @@ No. You download the PDF, upload it and click **Save invoice** yourself, so you 
 
 ### Does it work for customers in Belgium?
 
-Yes, for consumers and businesses. A customer in Belgium gets an invoice in Dutch or French with the Belgian VAT rate, as under the One Stop Shop (OSS). You set the Belgian rates on the settings page, per product if needed. More in the [plugin documentation](bol-factuur/README.md#customers-in-belgium).
+Yes, for consumers and businesses. A customer in Belgium gets an invoice in Dutch or French with the Belgian VAT rate. If you use the One Stop Shop (OSS), your Dutch VAT number is printed. If not, turn OSS off on the settings page and enter your Belgian VAT number, which is then used for customers in Belgium. More in the [plugin documentation](bol-factuur/README.md#customers-in-belgium).
 
 ### Which invoices are not supported?
 

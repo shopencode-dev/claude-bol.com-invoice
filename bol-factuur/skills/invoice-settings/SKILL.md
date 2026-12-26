@@ -1,6 +1,6 @@
 ---
 name: invoice-settings
-description: Sets up, opens or updates the settings page of the bol-factuur plugin, with seller details (legal name, address, KVK and VAT number), logo, invoice number series, VAT rates and the HTML invoice template. Use when the user asks, in any language, to change these, for example "invoice settings", "add my logo", "change my KVK number", "edit the invoice template" or "factuur instellingen", or when there is no settings page yet.
+description: Sets up, opens or updates the settings page of the bol-factuur plugin, with seller details (legal name, address, KVK number, Dutch and Belgian VAT number, OSS), logo, invoice number series, VAT rates and the HTML invoice template. Use when the user asks, in any language, to change these, for example "invoice settings", "add my logo", "change my KVK number", "edit the invoice template" or "factuur instellingen", or when there is no settings page yet.
 ---
 
 # Invoice settings
@@ -36,6 +36,7 @@ If the user gives a value or a logo in the chat, you can save it without sending
   ```bash
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/invoice.py" check-profile --profiles profile.json
   ```
+- **VAT numbers:** `vat_id` is the Dutch number. With `oss` `true` it is used for both countries. With `oss` `false`, invoices for customers in Belgium carry `vat_id_be`. If the user gives a Belgian VAT number, ask whether they use OSS before you change `oss`.
 - **Logo:** PNG or JPG, preferably at most 1200 x 500 pixels. Upload it with `upload_asset` and write the returned id to `logo_asset` of the profile.
 - **Next number:** write only the value the user gave. Refuse it if `numbers` holds this number or a higher one with the same prefix, and say which number was used last.
 

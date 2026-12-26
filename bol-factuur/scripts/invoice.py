@@ -156,11 +156,32 @@ def valid_vat_checksum(vat_id):
     return sum(int(d) * w for d, w in zip(nine, range(9, 1, -1))) % 11 == int(nine[8]) % 11
 
 
-def check_profile(profile, issues, language="nl"):
+def valid_be_vat_checksum(vat_id):
+    """Belgian VAT number: the last two digits are 97 minus the first eight mod 97."""
+    return 97 - int(vat_id[2:10]) % 97 == int(vat_id[10:])
+
+
+def check_belgian_vat_id(value, issues):
+    """The seller's own Belgian VAT number, used for Belgium when OSS is off."""
+    if not value:
+        issues.block("seller_vat_id_be", "OSS is off in the settings, so an invoice for Belgium needs your Belgian VAT number. "
+                     "Fill it in on the settings page, or turn on OSS to use the Dutch number for both countries.")
+        return ""
+    number = re.sub(r"[\s.\-]", "", value).upper()
+    number = "BE" + number if re.fullmatch(r"\d{10}", number) else number
+    if not re.fullmatch(r"BE[01]\d{9}", number):
+        issues.block("seller_vat_id_be", "Your Belgian VAT number must look like BE0123456749.")
+    elif not valid_be_vat_checksum(number):
+        issues.warn("seller_vat_checksum", "The check digits of your Belgian VAT number are wrong. "
+                    "It may contain a typo; ask the user to check it.")
+    return number
+
+
+def check_profile(profile, issues, language="nl", customer_country=None):
     """Return the seller block for the template; missing legal fields block."""
     p = {k: clean(profile.get(k)) for k in (
         "legal_name", "trade_name", "street", "postcode", "city", "country",
-        "email", "phone", "website", "kvk", "vat_id", "accent_color")}
+        "email", "phone", "website", "kvk", "vat_id", "vat_id_be", "accent_color")}
     footers = {code: "\n".join(" ".join(line.split()) for line in
                                str(profile.get(text["footer"]) or "").strip().splitlines())
                for code, text in LANGUAGES.items()}
@@ -191,6 +212,10 @@ def check_profile(profile, issues, language="nl"):
         elif not valid_vat_checksum(p["vat_id"]):
             issues.warn("seller_vat_checksum", "The check digits of the VAT identification number are wrong. "
                         "It may contain a typo; ask the user to check it.")
+    vat_id = p["vat_id"] or ""
+    if profile.get("oss") is False and customer_country in (None, "BE"):  # None: check the whole profile
+        belgian = check_belgian_vat_id(p["vat_id_be"], issues)
+        vat_id = belgian if customer_country == "BE" else vat_id
     for text in (*footers.values(), p["website"], p["trade_name"], p["legal_name"]):
         if text and render.find_iban(text):
             issues.block("iban", "bol.com does not allow a bank account number on the invoice. "
@@ -206,7 +231,7 @@ def check_profile(profile, issues, language="nl"):
         "street": p["street"] or "", "postcode": p["postcode"] or "", "city": p["city"] or "",
         "country": country_name(country, language),
         "email": p["email"] or "", "phone": p["phone"] or "", "website": p["website"] or "",
-        "kvk": p["kvk"] or "", "vat_id": p["vat_id"] or "",
+        "kvk": p["kvk"] or "", "vat_id": vat_id,
         "footer_lines": footer.splitlines(), "accent_color": p["accent_color"], "logo": "",
     }
 
@@ -526,7 +551,7 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
         issues.block("profile_changed", "The number of this order was reserved with another seller profile: "
                      f"{existing['data']['profile_id']}.")
     profile = profiles[chosen]["data"] if chosen else {}
-    seller = check_profile(profile, issues, language or "nl") if chosen else None
+    seller = check_profile(profile, issues, language or "nl", r["country"] or "NL") if chosen else None
 
     delivery = None
     given = delivery_date or (existing and existing["data"].get("delivery_date"))
@@ -598,6 +623,7 @@ SAMPLE_PROFILE = {
     "bol_account_name": "Voorbeeldwinkel", "legal_name": "Voorbeeld Handel B.V.", "trade_name": "Voorbeeldwinkel",
     "street": "Voorbeeldstraat 1", "postcode": "1234 AB", "city": "Amsterdam", "country": "NL",
     "email": "info@voorbeeld.example", "phone": "", "website": "", "kvk": "12345678", "vat_id": "NL123456789B13",
+    "oss": True, "vat_id_be": "",
     "accent_color": "#1a1a1a", "footer_text": "", "default_vat_rate": 21,
     "vat_overrides": {"8700000000028": 9}, "default_vat_rate_be": 21, "vat_overrides_be": {"8700000000028": 6},
     "counter_id": "main",

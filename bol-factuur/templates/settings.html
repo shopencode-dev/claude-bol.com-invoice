@@ -35,6 +35,7 @@
   label small, .label small { display: block; font-size: 14px; font-weight: 400; color: var(--soft) } .numbers small { color: inherit }
   input, select, textarea { width: 100%; min-height: 46px; margin-top: 5px; padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-weight: 400 }
   .numbers input, .numbers select { border-color: transparent }
+  .check { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; cursor: pointer } .check input { width: 24px; min-height: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--green) }
   input[type=color] { padding: 5px; width: 84px } input[type=file] { padding: 8px }
   input[aria-invalid=true] { border-color: var(--bad) }
   .err { min-height: 0; font-size: 14px; color: var(--bad); font-weight: 500 }
@@ -122,7 +123,7 @@
 
     <section>
       <h2>VAT rates</h2>
-      <p>Prices on bol.com include VAT. A customer in Belgium gets the Belgian rate, as under OSS (One Stop Shop). Add products with another rate by EAN.</p>
+      <p>Prices on bol.com include VAT. A customer in Belgium gets the Belgian rate. Add products with another rate by EAN.</p>
       <div class="grid">
         <div><label for="default_vat_rate">Netherlands</label><select id="default_vat_rate"><option value="21">21%</option><option value="9">9%</option></select></div>
         <div><label for="default_vat_rate_be">Belgium</label><select id="default_vat_rate_be"></select></div>
@@ -248,7 +249,8 @@ const FIELDS = [
   ["bol_account_name", "bol.com account name", "As shown at the top right of the partner panel", "wide"],
   ["legal_name", "Legal name", "Example: Voorbeeld Handel B.V."], ["trade_name", "Trade name", "Printed at the top without a logo"],
   ["street", "Street and number", "Physical address, not a PO box", "wide"], ["postcode", "Postcode", "1234 AB"], ["city", "City", "Example: Rotterdam"],
-  ["kvk", "KVK number", "8 digits"], ["vat_id", "VAT ID (btw-id)", "Like NL123456789B01"],
+  ["kvk", "KVK number", "8 digits"], ["vat_id", "Dutch VAT number (btw-id)", "Like NL123456789B01"],
+  ["vat_id_be", "Belgian VAT number", "Like BE0123456749. Printed on invoices for customers in Belgium", "wide"],
   ["email", "Email", "Email or phone is required"], ["phone", "Phone", "Optional"], ["website", "Website", "Optional"], ["country", "Country code", "NL"],
 ];
 const VARS = [["invoice.number", "Invoice number"], ["invoice.date", "Invoice date"], ["invoice.delivery_date", "Delivery date"], ["invoice.order_number", "bol order number"], ["invoice.order_date", "Order date"], ["invoice.preview", "True for a draft"], ["invoice.language", "nl or fr, the customer's language on bol.com"],
@@ -256,7 +258,7 @@ const VARS = [["invoice.number", "Invoice number"], ["invoice.date", "Invoice da
   ["seller.logo", "Logo, for an img src"], ["seller.accent_color", "Accent colour"], ["seller.display_name", "Trade name, else the legal name"], ["seller.legal_name, trade_name, street, postcode, city, country, email, phone, website, kvk, vat_id", "Seller details"], ["seller.footer_lines", "Lines of the footer text"],
   ["customer.name, extra_lines, street, postcode_city, country, kvk, vat_id", "Customer. country is empty for customers in the Netherlands"], ["lines: title, ean, quantity, unit_net, vat_rate, net, gross", "Product lines"], ["vat_groups: rate, net, vat, gross", "VAT per rate"], ["totals.net, totals.vat, totals.gross", "Totals"]];
 const FOOTERS = {nl: "footer_text", fr: "footer_text_fr"};
-const NEW_PROFILE = {bol_account_name: "", legal_name: "", trade_name: "", street: "", postcode: "", city: "", country: "NL", email: "", phone: "", website: "", kvk: "", vat_id: "",
+const NEW_PROFILE = {bol_account_name: "", legal_name: "", trade_name: "", street: "", postcode: "", city: "", country: "NL", email: "", phone: "", website: "", kvk: "", vat_id: "", oss: true, vat_id_be: "",
   logo_asset: null, accent_color: "#1a1a1a", footer_text: "", footer_text_fr: "", default_vat_rate: 21, vat_overrides: {}, default_vat_rate_be: 21, vat_overrides_be: {}, counter_id: "main"};
 const newCounter = () => ({prefix: new Date().getFullYear() + "-", next: 1, padding: 4});
 
@@ -280,16 +282,19 @@ function vatChecks(v) {
   if (mod97(v) === 1) return true;
   return [...v.slice(2, 10)].reduce((n, d, i) => n + d * (9 - i), 0) % 11 === +v[10];
 }
+const belgianVat = v => { v = v.replace(/[\s.-]/g, "").toUpperCase(); return /^\d{10}$/.test(v) ? "BE" + v : v; };
+const separateVat = p => p.oss === false; // OSS off: a Belgian VAT number for customers in Belgium
 const CHECK = {
   street: v => /^(postbus|p\.?\s?o\.?\s?box|antwoordnummer)\b/i.test(v) && "A PO box is not enough, enter the physical address.",
   kvk: v => !/^\d{8}$/.test(v.replace(/[\s.]/g, "")) && "The KVK number has 8 digits.",
   vat_id: v => { v = v.replace(/[\s.-]/g, "").toUpperCase(); return !/^NL\d{9}B\d\d$/.test(v) ? "Must be NL, 9 digits, B and 2 digits." : !vatChecks(v) && "The check digits are wrong, look for a typo."; },
+  vat_id_be: v => { v = belgianVat(v); return !/^BE[01]\d{9}$/.test(v) ? "Must be BE and 10 digits." : 97 - v.slice(2, 10) % 97 !== +v.slice(10) && "The check digits are wrong, look for a typo."; },
   email: v => !/^\S+@\S+\.\S+$/.test(v) && "This email address looks incomplete.",
   country: v => !/^[A-Za-z]{2}$/.test(v) && "Use the two-letter code, for example NL.",
 };
 const fieldError = (key, value) => value.trim() && CHECK[key]?.(value.trim()) || "";
 function missingFields(p) {
-  const names = {legal_name: "legal name", street: "address", postcode: "postcode", city: "city", kvk: "KVK number", vat_id: "VAT ID"};
+  const names = {legal_name: "legal name", street: "address", postcode: "postcode", city: "city", kvk: "KVK number", vat_id: "Dutch VAT number", ...(separateVat(p) && {vat_id_be: "Belgian VAT number"})};
   const list = Object.keys(names).filter(k => !(p[k] || "").trim()).map(k => names[k]);
   if (!(p.email || "").trim() && !(p.phone || "").trim()) list.push("email or phone");
   return list;
@@ -334,8 +339,8 @@ function showState(message, bad) {
   $("state").style.color = bad ? "var(--bad)" : "";
   $("save").disabled = !ready || busy || !n;
   if (!ready) return;
-  const missing = missingFields(P());
-  $("ready").textContent = missing.length ? "Still needed for an invoice: " + missing.join(", ") + "." : n ? "Everything is filled in. Save your changes." : "Ready. Open an invoice request on bol.com and ask Claude to create the invoice.";
+  const missing = missingFields(P()), wrong = FIELDS.filter(([key]) => $(key).getAttribute("aria-invalid") === "true").map(f => f[1]);
+  $("ready").textContent = missing.length ? "Still needed for an invoice: " + missing.join(", ") + "." : wrong.length ? "Please check: " + wrong.join(", ") + "." : n ? "Everything is filled in. Save your changes." : "Ready. Open an invoice request on bol.com and ask Claude to create the invoice.";
 }
 
 // --- preview ---
@@ -358,13 +363,13 @@ async function drawPreview() {
   const t = k => (p[k] || "").trim(), or = (k, d) => t(k) || d;
   const seller = {legal_name: or("legal_name", "Legal name"), trade_name: t("trade_name"), display_name: t("trade_name") || or("legal_name", "Trade name"),
     street: or("street", "Street and number"), postcode: or("postcode", "1234 AB"), city: or("city", "City"), country: /^(nl)?$/i.test(t("country")) ? sample.seller.country : t("country").toUpperCase(),
-    email: t("email"), phone: t("phone"), website: t("website"), kvk: or("kvk", "00000000"), vat_id: or("vat_id", "NL000000000B00").toUpperCase(),
+    email: t("email"), phone: t("phone"), website: t("website"), kvk: or("kvk", "00000000"), vat_id: separateVat(p) && sample.customer.country ? belgianVat(or("vat_id_be", "BE0000000000")) : or("vat_id", "NL000000000B00").toUpperCase(),
     footer_lines: t(FOOTERS[language]) ? t(FOOTERS[language]).split(/\n/) : [], accent_color: /^#[0-9a-f]{6}$/i.test(p.accent_color) ? p.accent_color : "#1a1a1a", logo};
   const number = C() ? numberOf(C()) : "?";
   try {
     const html = renderTemplate(draft.templates.main?.html ?? BOOT.template, {...sample, seller, invoice: {...sample.invoice, number}});
     $("preview").srcdoc = html.replace(/<head[^>]*>/i, m => m + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">`);
-    $("preview_note").textContent = "Preview with a made-up order. A real invoice follows the customer's language on bol.com.";
+    $("preview_note").textContent = `Preview with a made-up order from ${sample.customer.country ? "Belgium" : "the Netherlands"}. A real invoice follows the customer's language on bol.com.`;
   } catch (e) { $("preview_note").textContent = "The preview was not updated: " + e.message; }
 }
 const fit = () => { const w = $("sheet").clientWidth, s = w / 794; $("preview").style.transform = `scale(${s})`; $("preview").parentElement.style.height = 1123 * s + "px"; };
@@ -373,10 +378,13 @@ const sheetSize = new ResizeObserver(fit); sheetSize.observe($("sheet"));
 // --- form ---
 $("seller").append(...FIELDS.map(([key, label, hint, wide]) => el("div", {className: wide || ""},
   el("label", {htmlFor: key}, label, el("small", {textContent: hint})), el("input", {id: key, autocomplete: "off", maxLength: key === "country" ? 2 : 120}), el("p", {className: "err", id: key + "_err"}))));
+$("vat_id_be").parentElement.before(el("div", {className: "wide"}, el("label", {className: "check", htmlFor: "oss"}, el("input", {type: "checkbox", id: "oss"}),
+  el("span", {}, "I use OSS (One Stop Shop)", el("small", {textContent: "On: your Dutch VAT number is printed for both countries. Off: customers in Belgium get your Belgian VAT number."})))));
 $("vars").append(...VARS.flatMap(([k, v]) => [el("dt", {textContent: k}), el("dd", {textContent: v})]));
 const put = (id, value) => { if ($(id).value !== String(value ?? "")) $(id).value = value ?? ""; };
 function showErrors() {
-  for (const [key] of FIELDS) { const e = fieldError(key, P()[key] || ""); $(key + "_err").textContent = e; $(key).setAttribute("aria-invalid", Boolean(e)); }
+  $("vat_id_be").parentElement.hidden = !separateVat(P());
+  for (const [key] of FIELDS) { const e = $(key).parentElement.hidden ? "" : fieldError(key, P()[key] || ""); $(key + "_err").textContent = e; $(key).setAttribute("aria-invalid", Boolean(e)); }
   for (const id of Object.values(FOOTERS)) $(id + "_err").textContent = hasIban(P()[id] || "") ? "bol.com does not allow a bank account number on the invoice." : "";
   $("counter_err").textContent = C() ? counterError(C()) : "";
   $("sample").textContent = C() ? numberOf(C()) : "";
@@ -415,6 +423,7 @@ function readEans() {
 function fill() {
   const p = P();
   for (const [key] of FIELDS) put(key, p[key]);
+  $("oss").checked = !separateVat(p);
   put("accent_color", p.accent_color || "#1a1a1a"); for (const id of Object.values(FOOTERS)) put(id, p[id]); put("default_vat_rate", p.default_vat_rate ?? 21); put("default_vat_rate_be", p.default_vat_rate_be ?? 21);
   if (C()) { put("prefix", C().prefix); put("next", C().next); put("padding", C().padding); }
   put("template", draft.templates.main?.html ?? BOOT.template);
@@ -423,7 +432,8 @@ function fill() {
 }
 function edited() { touched = true; showErrors(); showState(); preview(); }
 function on(ids, event, apply) { for (const id of ids) $(id).addEventListener(event, () => { apply(id, $(id).value); edited(); }); }
-on([...FIELDS.map(f => f[0]), "accent_color"], "input", (id, v) => { P()[id] = v; });
+on([...FIELDS.map(f => f[0]), "accent_color"], "input", (id, v) => { P()[id] = v; if (id === "vat_id_be") language = "fr"; }); // the French example is an order from Belgium
+on(["oss"], "change", () => { P().oss = $("oss").checked; });
 for (const [code, id] of Object.entries(FOOTERS)) on([id], "input", (_, v) => { P()[id] = v; language = code; }); // show what is being typed
 document.querySelectorAll("#languages button").forEach(b => { b.onclick = () => { language = b.dataset.language; drawPreview(); }; });
 on(["default_vat_rate", "default_vat_rate_be"], "change", (id, v) => { P()[id] = +v; });
