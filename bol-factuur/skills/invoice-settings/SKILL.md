@@ -32,7 +32,7 @@ Give its link. Read the first 12 lines of the page: if `bol-factuur-version` is 
 
 If the user gives a value or a logo in the chat, you can save it without sending them to the page.
 
-- **Seller details:** read the `profiles` collection and change only the fields the user named. The first profile has the id `main` and `counter_id` `main`; ask for the prefix and first number of `counters/main`, never guess them. Before writing, put the new profile in a file, check it and pass on any problems:
+- **Seller details:** read the `profiles` collection and change only the fields the user named. The first profile has the id `main` and `counter_id` `main`; ask for the prefix and first number of `counters/main`, never guess them. The footer text has two fields: `footer_text` for Dutch and `footer_text_fr` for French invoices. Before writing, put the new profile in a file, check it and pass on any problems:
   ```bash
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/invoice.py" check-profile --profiles profile.json
   ```
@@ -47,11 +47,12 @@ The user can change the template in the **Invoice template** section of the page
 
 1. Copy `templates/main` if it exists, else `${CLAUDE_PLUGIN_ROOT}/templates/factuur.html`, and edit the copy. Do not change the file in the plugin; an update would overwrite it.
 2. If the user gives an example invoice as PDF, use it only as a design example. Do not write over the PDF, and do not copy old customers or amounts into the template.
-3. Use plain `{{ field }}`, `{% if %}` and `{% for %}`; add no outside fonts or images. The fields are listed under "Available fields" on the page.
-4. Check it and fix any errors:
+3. One template serves Dutch and French invoices. Keep headings as label fields, such as `{{ label.invoice }}`, and put any other text in both languages with `{% if invoice.language == "fr" %}`.
+4. Use plain `{{ field }}`, `{% if %}` and `{% for %}`; add no outside fonts or images. The fields are listed under "Available fields" on the page.
+5. Check it in both languages and fix any errors:
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render.py" check-template --template new.html
    ```
-5. Write it to the document `templates/main` as `{"html": "<the whole file>"}`.
+6. Write it to the document `templates/main` as `{"html": "<the whole file>"}`.
 
 To go back to the default, delete the document `templates/main`.

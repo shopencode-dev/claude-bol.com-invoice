@@ -1,6 +1,6 @@
 # bol-factuur: bol.com invoice generator for Claude
 
-Makes a Dutch PDF invoice from the bol.com invoice request open in your browser, with your own seller details, logo, sequential numbering and HTML template. Claude talks to you in the language you write in. The invoice is in Dutch and the settings page is in English.
+Makes a PDF invoice from the bol.com invoice request open in your browser, with your own seller details, logo, sequential numbering and HTML template. The invoice is in Dutch or French, after the customer's language on the page. Claude talks to you in the language you write in. The settings page is in English.
 
 This is not an official bol.com product and is not made or endorsed by bol.com.
 
@@ -26,13 +26,19 @@ You can also just ask in your own words. The invoice request is a page like `htt
 | Section | What you do there |
 |---|---|
 | Seller details | Legal name, address, KVK number, VAT ID and contact details, checked as you type |
-| Logo and style | Upload a PNG, JPG or SVG logo, choose a colour and footer text |
+| Logo and style | Upload a PNG, JPG or SVG logo, choose a colour, and add a footer text in Dutch and French |
 | Next invoice number | Prefix, number and digits, for example `2026-0001` |
 | VAT rates | 21% or 9% by default, with exceptions per product by EAN |
-| Invoice template | Change the HTML and CSS beside a live preview |
+| Invoice template | Change the HTML and CSS beside a live preview in Dutch or French |
 | Invoices made | List of the numbers given out |
 
 With several bol.com accounts, add a seller for each. Claude picks the right one from the account name at the top right of the partner panel.
+
+## Invoice language
+
+bol.com shows the customer's language on the invoice request, for example `nl Dutch` or `fr French`. The headings, dates, amounts and country names on the invoice follow it. If the page shows no language or another one, Claude asks you to choose Dutch or French.
+
+One template serves both languages. Headings come from label fields such as `{{ label.invoice }}`, which print "Factuur" or "Facture". For your own text, use `{% if invoice.language == "fr" %}`.
 
 ## What it guarantees
 
@@ -48,6 +54,7 @@ With several bol.com accounts, add a seller for each. Claude picks the right one
 | Customer in Belgium with a VAT number | No PDF. A Peppol e-invoice may be needed |
 | VAT number from outside the Netherlands | You decide. 0% intra-Community invoices are not supported |
 | Customer outside the Netherlands without a VAT number | Claude asks for the VAT rate |
+| Customer's language missing or not Dutch or French | Claude asks which of the two to use |
 | New year, but the prefix has the old year | Claude asks whether to start a new series |
 
 It makes no credit notes. The rules follow the bol.com and Belastingdienst pages; this is not legal or tax advice.
@@ -69,4 +76,4 @@ Python 3.9 or later, Jinja2, and Chrome or Chromium. Without Chrome, WeasyPrint 
 python3 -m unittest discover -s tests
 ```
 
-The default invoice is `templates/factuur.html` and the settings page is `templates/settings.html`. `scripts/invoice.py` validates, calculates and numbers, `scripts/render.py` makes the PDF and `scripts/settings_page.py` builds the settings page.
+The default invoice is `templates/factuur.html` and the settings page is `templates/settings.html`. `scripts/invoice.py` validates, calculates and numbers, `scripts/languages.py` holds the Dutch and French texts, `scripts/render.py` makes the PDF and `scripts/settings_page.py` builds the settings page.

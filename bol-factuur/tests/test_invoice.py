@@ -3,6 +3,7 @@
 import copy
 import datetime as dt
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -16,11 +17,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import invoice  # noqa: E402
 import render  # noqa: E402
+from languages import LANGUAGES, detect, fmt_eur  # noqa: E402
 
 TODAY = dt.date(2026, 10, 16)
 REQUEST = {
     "order_number": "C000TEST01", "order_date": "13-10-2026", "total_incl": "19.50",
-    "customer_kvk": None, "customer_vat": None, "language": "Dutch", "customer_name": "Test Klant",
+    "customer_kvk": None, "customer_vat": None, "language": "nl Dutch", "customer_name": "Test Klant",
     "customer_street": "Voorbeeldstraat 1", "customer_postcode_city": "1234 AB Amsterdam", "customer_country": "NL",
     "bol_account": "Voorbeeldwinkel",
     "lines": [{"title": "Cosmed Alight – Enzyme Powder – 75g", "ean": "8684184600304", "quantity": 1,
@@ -271,8 +273,80 @@ class Template(unittest.TestCase):
         self.assertTrue(render.find_iban("BE68 5390 0754 7034"))
 
 
+class Language(unittest.TestCase):
+    def french(self, **changes):
+        return request(**{"language": "fr French", "customer_country": "BE", "customer_kvk": "0123.456.749",
+                          "customer_postcode_city": "1000 Bruxelles", **changes})
+
+    def test_language_comes_from_the_page(self):
+        for text, code in [("nl Dutch", "nl"), ("Dutch", "nl"), ("nl-BE", "nl"), ("Nederlands", "nl"), ("fr French", "fr"),
+                           ("fr-BE", "fr"), ("Français", "fr"), ("Frans", "fr"), ("de German", None), ("", None),
+                           (None, None), ("Dutch / French", None)]:
+            self.assertEqual(detect(text), code, text)
+
+    def test_french_invoice(self):
+        result, plan = Store().prepare(self.french(), vat_rates={None: Decimal(21)})
+        self.assertEqual((result["status"], result["invoice_language"]), ("ok", "fr"))
+        self.assertEqual(result["filename"], "Facture-2026-0001-C000TEST01.pdf")
+        html = render.build_html(plan["context"])
+        for text in ('lang="fr"', "Facture", "16,12\u00a0€", "21\u00a0%", "15/10/2026", "Pays-Bas", "Belgique", "N° d&#39;entreprise"):
+            self.assertIn(text, html)
+        for text in ("Factuur", "btw", "Btw", "Leverdatum", "Nederland", "KVK-nummer"):
+            self.assertNotIn(text, html)
+        self.assertEqual(result["summary"]["invoice_date"], "16-10-2026")
+        self.assertEqual(result["reserve_ops"][1]["data"]["invoice_date"], "16-10-2026")  # stored the same in any language
+
+    def test_both_languages_have_the_same_texts(self):
+        nl, fr = LANGUAGES["nl"], LANGUAGES["fr"]
+        self.assertEqual(nl.keys(), fr.keys())
+        self.assertEqual(nl["labels"].keys(), fr["labels"].keys())
+        self.assertEqual(nl["countries"].keys(), fr["countries"].keys())
+
+    def test_unclear_language_asks(self):
+        self.assertEqual(codes(Store().prepare(request(language="de German"))[0]), ["language"])
+        self.assertEqual(codes(Store().prepare(request(language=None))[0]), ["language"])
+        self.assertEqual(Store().prepare(request(language=None), language="nl")[0]["invoice_language"], "nl")
+
+    def test_french_amounts(self):
+        self.assertEqual(fmt_eur(Decimal("1234.5"), language="fr"), "1\u00a0234,50\u00a0€")
+        self.assertEqual(fmt_eur(Decimal("1234.5")), "€\u00a01.234,50")
+
+    def test_footer_text_per_language(self):
+        rates = {None: Decimal(21)}
+        result, plan = Store(footer_text="Bedankt", footer_text_fr="Merci").prepare(self.french(), vat_rates=rates)
+        self.assertEqual((plan["context"]["seller"]["footer_lines"], result["warnings"]), (["Merci"], []))
+        result, plan = Store(footer_text="Bedankt").prepare(self.french(), vat_rates=rates)
+        self.assertEqual(plan["context"]["seller"]["footer_lines"], [])
+        self.assertEqual([w["code"] for w in result["warnings"]], ["footer_language"])
+        self.assertIn("iban", codes(Store(footer_text_fr="Compte NL91 ABNA 0417 1643 00").prepare()[0]))
+
+    def test_fixed_headings_in_a_custom_template_are_reported(self):
+        fixed = re.sub(r"\{\{ label\.\w+ \}\}", "Factuur", render.DEFAULT_TEMPLATE.read_text(encoding="utf-8")).replace("{{ invoice.language }}", "nl")
+        result, _ = Store().prepare(self.french(), vat_rates={None: Decimal(21)}, template=fixed)
+        self.assertEqual((result["status"], [w["code"] for w in result["warnings"]]), ("ok", ["template_language"]))
+        self.assertEqual(Store().prepare(template=fixed)[0]["warnings"], [])
+
+    def test_draft_is_marked_in_the_invoice_language(self):
+        result, plan = Store().prepare(self.french(), vat_rates={None: Decimal(21)}, preview=True)
+        self.assertEqual(result["filename"], "BROUILLON-C000TEST01.pdf")
+        self.assertIn(">BROUILLON</div>", render.build_html(plan["context"]))
+
+
 @unittest.skipUnless(render.find_engine(), "no PDF engine")
 class Pdf(unittest.TestCase):
+    def test_french_pdf_has_all_fields(self):
+        context = invoice.sample_context("fr")
+        with tempfile.TemporaryDirectory() as tmp:
+            target, _ = render.write_pdf(render.build_html(context), Path(tmp, "f.pdf"))
+            if not shutil.which("pdftotext"):
+                self.skipTest("pdftotext not installed")
+            text = subprocess.run(["pdftotext", "-layout", str(target), "-"], capture_output=True, text=True).stdout
+        text = " ".join(text.split())
+        for label, value in render.required_fields(context):
+            self.assertIn(" ".join(value.split()), text, label)
+        for value in ("Date de livraison", "Total TVA comprise", "Page 1 sur 1"):
+            self.assertIn(value, text)
+
     def test_pdf_has_all_fields_and_no_iban(self):
         store = Store(footer_text="Bedankt voor uw bestelling.")
         r = request(customer_kvk="87654321", customer_vat="NL123456789B13")
@@ -301,7 +375,8 @@ class SettingsPage(unittest.TestCase):
                  "{% if customer.vat_id and seller.kvk %}a{% elif invoice.preview or seller.kvk == '12345678' %}b{% endif %}"
                  "{% if vat_groups[0].rate != \"9%\" %}<c>{{ customer.name }}{% endif %}")
         context = {**self.context(), "customer": {**self.context()["customer"], "name": "A & <B> \"'"}}
-        for source in (render.DEFAULT_TEMPLATE.read_text(encoding="utf-8"), extra):
+        default = render.DEFAULT_TEMPLATE.read_text(encoding="utf-8")
+        for source, context in ((default, context), (extra, context), (default, invoice.sample_context("fr"))):
             script = code + "\nconst [s, c] = JSON.parse(require('fs').readFileSync(0));process.stdout.write(renderTemplate(s, c));"
             done = subprocess.run(["node", "-e", script], input=json.dumps([source, context]),
                                   capture_output=True, text=True)

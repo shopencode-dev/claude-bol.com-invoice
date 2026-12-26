@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>bol-factuur settings</title>
 <meta name="bol-factuur-version" content="__VERSION__">
-<meta name="claude:search" content="Settings page of the bol-factuur plugin, which makes Dutch PDF invoices for bol.com orders. The owner fills in seller details, uploads a logo, sets the invoice number series and VAT rates, and edits the HTML invoice template beside a live A4 preview. White form with a green preview panel. Also: invoice settings, factuur instellingen.">
+<meta name="claude:search" content="Settings page of the bol-factuur plugin, which makes Dutch and French PDF invoices for bol.com orders. The owner fills in seller details, uploads a logo, sets the invoice number series and VAT rates, and edits the HTML invoice template beside a live A4 preview. White form with a green preview panel. Also: invoice settings, factuur instellingen.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
 <style>
@@ -26,7 +26,9 @@
   .sheet { width: min(100%, 720px); height: 340px; overflow: auto; background: #fff; box-shadow: 0 10px 0 -4px rgb(0 0 0 / .18) }
   .sheet div { overflow: hidden }
   iframe { display: block; border: 0; width: 794px; height: 1123px; transform-origin: 0 0; background: #fff }
-  .paper p { width: min(100%, 720px); padding-top: 12px; font-size: 14px; color: light-dark(#00180f, #d8f5e8) }
+  .under { width: min(100%, 720px); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-top: 14px; color: light-dark(#00180f, #d8f5e8) }
+  .under p { flex: 1 1 220px; font-size: 14px } .under .row { margin: 0 } .under button { color: inherit; border-color: currentColor }
+  .under button[aria-pressed=true] { color: var(--on-act); border-color: var(--act) }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; margin-top: 18px }
   .wide { grid-column: 1 / -1 }
   label, .label { display: block; font-weight: 500 }
@@ -37,7 +39,7 @@
   input[aria-invalid=true] { border-color: var(--bad) }
   .err { min-height: 0; font-size: 14px; color: var(--bad); font-weight: 500 }
   textarea { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; min-height: 340px; white-space: pre; overflow: auto; resize: vertical; tab-size: 2 }
-  #footer_text { font: inherit; min-height: 78px; white-space: pre-wrap }
+  .footer_text { font: inherit; min-height: 78px; white-space: pre-wrap }
   button { min-height: 44px; padding: 8px 18px; border: 1.5px solid var(--act); border-radius: 6px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer }
   .numbers button { color: inherit; border-color: currentColor }
   button.go { background: var(--act); color: var(--on-act) } button:disabled { opacity: .45; cursor: default }
@@ -58,7 +60,7 @@
     main { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: start }
     .form > * { padding-inline: clamp(24px, 3.4vw, 56px) }
     .paper { order: 0; position: sticky; top: 0; height: 100vh; padding: 32px clamp(20px, 2.6vw, 44px) }
-    .sheet { height: auto; max-height: calc(100vh - 118px) }
+    .sheet { height: auto; max-height: calc(100vh - 146px) }
   }
   @media (max-width: 600px) { .stack thead { display: none } .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--line) } .stack td { display: grid; grid-template-columns: 7.5em 1fr; border: 0; padding: 3px 0 } .stack td::before { content: attr(data-l); color: var(--soft) } }
 </style>
@@ -74,7 +76,7 @@
 
     <section>
       <h2>Seller details</h2>
-      <p>These are required on a Dutch invoice. Enter them exactly as in your KVK registration.</p>
+      <p>Dutch law requires these on an invoice. Enter them exactly as in your KVK registration.</p>
       <div class="grid" id="seller"></div>
     </section>
 
@@ -93,9 +95,14 @@
           <input type="color" id="accent_color">
         </div>
         <div class="wide">
-          <label for="footer_text">Footer text<small>Optional, printed as you write it. Example in Dutch: Deze bestelling is via bol betaald. U hoeft niets over te maken.</small></label>
-          <textarea id="footer_text"></textarea>
+          <label for="footer_text">Footer text in Dutch<small>Optional. Example: Deze bestelling is via bol betaald. U hoeft niets over te maken.</small></label>
+          <textarea class="footer_text" id="footer_text" lang="nl"></textarea>
           <p class="err" id="footer_text_err"></p>
+        </div>
+        <div class="wide">
+          <label for="footer_text_fr">Footer text in French<small>Optional. Example: Cette commande a été payée via bol. Vous n'avez rien à verser.</small></label>
+          <textarea class="footer_text" id="footer_text_fr" lang="fr"></textarea>
+          <p class="err" id="footer_text_fr_err"></p>
         </div>
       </div>
     </section>
@@ -125,7 +132,7 @@
 
     <section>
       <h2>Invoice template</h2>
-      <p>Change the HTML and CSS here and see the preview update. A template without a required field is not saved.</p>
+      <p>One template serves Dutch and French invoices. Change the HTML and CSS and see the preview update. A template without a required field is not saved.</p>
       <details id="template_box">
         <summary>Edit the template</summary>
         <label for="template" style="padding-top:8px">HTML<small id="template_state"></small></label>
@@ -152,7 +159,10 @@
 
   <aside class="paper" aria-label="Invoice preview">
     <div class="sheet" id="sheet"><div><iframe id="preview" sandbox="" title="Invoice preview"></iframe></div></div>
-    <p id="preview_note">Preview with a made-up order and customer. Your details appear as you type.</p>
+    <div class="under">
+      <p id="preview_note"></p>
+      <div class="row" id="languages" role="group" aria-label="Preview language"><button type="button" data-language="nl">Dutch</button><button type="button" data-language="fr">French</button></div>
+    </div>
   </aside>
 </main>
 
@@ -226,7 +236,7 @@ function renderTemplate(source, context) {
 </script>
 <script>
 {
-const BOOT = JSON.parse(document.getElementById("boot").textContent); // {template, sample, required}
+const BOOT = JSON.parse(document.getElementById("boot").textContent); // {template, samples: {nl, fr}, required: {nl, fr}}
 const $ = id => document.getElementById(id);
 const copy = v => JSON.parse(JSON.stringify(v));
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
@@ -240,14 +250,16 @@ const FIELDS = [
   ["kvk", "KVK number", "8 digits"], ["vat_id", "VAT ID (btw-id)", "Like NL123456789B01"],
   ["email", "Email", "Email or phone is required"], ["phone", "Phone", "Optional"], ["website", "Website", "Optional"], ["country", "Country code", "NL"],
 ];
-const VARS = [["invoice.number", "Invoice number"], ["invoice.date", "Invoice date"], ["invoice.delivery_date", "Delivery date"], ["invoice.order_number", "bol order number"], ["invoice.order_date", "Order date"], ["invoice.preview", "True for a draft"],
+const VARS = [["invoice.number", "Invoice number"], ["invoice.date", "Invoice date"], ["invoice.delivery_date", "Delivery date"], ["invoice.order_number", "bol order number"], ["invoice.order_date", "Order date"], ["invoice.preview", "True for a draft"], ["invoice.language", "nl or fr, the customer's language on bol.com"],
+  ["label.invoice, kvk, vat_id, billing_address, customer_kvk, number, date, delivery_date, order_number, description, ean, quantity, unit_price, vat_rate, amount, subtotal, vat_amount, over, total, draft, page, of", "Headings, already in the invoice language"],
   ["seller.logo", "Logo, for an img src"], ["seller.accent_color", "Accent colour"], ["seller.display_name", "Trade name, else the legal name"], ["seller.legal_name, trade_name, street, postcode, city, country, email, phone, website, kvk, vat_id", "Seller details"], ["seller.footer_lines", "Lines of the footer text"],
   ["customer.name, extra_lines, street, postcode_city, country, kvk, vat_id", "Customer. country is empty for customers in the Netherlands"], ["lines: title, ean, quantity, unit_net, vat_rate, net, gross", "Product lines"], ["vat_groups: rate, net, vat, gross", "VAT per rate"], ["totals.net, totals.vat, totals.gross", "Totals"]];
+const FOOTERS = {nl: "footer_text", fr: "footer_text_fr"};
 const NEW_PROFILE = {bol_account_name: "", legal_name: "", trade_name: "", street: "", postcode: "", city: "", country: "NL", email: "", phone: "", website: "", kvk: "", vat_id: "",
-  logo_asset: null, accent_color: "#1a1a1a", footer_text: "", default_vat_rate: 21, vat_overrides: {}, counter_id: "main"};
+  logo_asset: null, accent_color: "#1a1a1a", footer_text: "", footer_text_fr: "", default_vat_rate: 21, vat_overrides: {}, counter_id: "main"};
 const newCounter = () => ({prefix: new Date().getFullYear() + "-", next: 1, padding: 4});
 
-let db, assets, ready = false, busy = false, active = "main";
+let db, assets, ready = false, busy = false, active = "main", language = "nl";
 let base = {profiles: {}, counters: {}, templates: {}};            // as stored
 let draft = {profiles: {main: copy(NEW_PROFILE)}, counters: {main: newCounter()}, templates: {}}; // as on screen
 let newLogo = {};                                                  // profile id -> data URL not yet uploaded
@@ -289,14 +301,18 @@ function counterError(c) {
 }
 const numberOf = c => counterError(c) ? "?" : c.prefix + String(c.next).padStart(c.padding, "0");
 function templateError(html) {
+  const dutch = templateErrorIn("nl", html), french = dutch ? "" : templateErrorIn("fr", html);
+  return dutch || french && "On a French invoice: " + french;
+}
+function templateErrorIn(code, html) {
   try {
-    const doc = new DOMParser().parseFromString(renderTemplate(html, BOOT.sample), "text/html");
+    const doc = new DOMParser().parseFromString(renderTemplate(html, BOOT.samples[code]), "text/html");
     if (!/<head[\s>]/i.test(html)) return "The template has no <head>.";
     doc.querySelectorAll("style, script, title, template").forEach(e => e.remove());
     const parts = [], walk = document.createTreeWalker(doc.documentElement, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) parts.push(walk.currentNode.data.trim().replace(/\s+/g, " "));
     const text = parts.filter(Boolean).join(" ");
-    const missing = [...new Set(BOOT.required.filter(([, v]) => !text.includes(v.replace(/\s+/g, " "))).map(([l]) => l))];
+    const missing = [...new Set(BOOT.required[code].filter(([, v]) => !text.includes(v.replace(/\s+/g, " "))).map(([l]) => l))];
     if (missing.length) return "Required fields missing: " + missing.join(", ") + ".";
     if (parts.some(hasIban)) return "bol.com does not allow a bank account number on the invoice.";
     return "";
@@ -333,20 +349,21 @@ async function logoSource(id) {
   try { return await logoCache[asset]; } catch { delete logoCache[asset]; return ""; }
 }
 async function drawPreview() {
-  const p = P(), id = active, logo = await logoSource(id);
-  if (id !== active) return;
+  const p = P(), id = active, logo = await logoSource(id), sample = BOOT.samples[language];
+  if (id !== active || sample !== BOOT.samples[language]) return;
+  document.querySelectorAll("#languages button").forEach(b => b.setAttribute("aria-pressed", b.dataset.language === language));
   $("logo_box").replaceChildren(logo ? el("img", {src: logo, alt: "Logo"}) : p.logo_asset ? "The logo could not be loaded" : "No logo, the trade name is printed");
   $("logo_remove").hidden = !newLogo[id] && !p.logo_asset;
   const t = k => (p[k] || "").trim(), or = (k, d) => t(k) || d;
   const seller = {legal_name: or("legal_name", "Legal name"), trade_name: t("trade_name"), display_name: t("trade_name") || or("legal_name", "Trade name"),
-    street: or("street", "Street and number"), postcode: or("postcode", "1234 AB"), city: or("city", "City"), country: /^(nl)?$/i.test(t("country")) ? "Nederland" : t("country").toUpperCase(),
+    street: or("street", "Street and number"), postcode: or("postcode", "1234 AB"), city: or("city", "City"), country: /^(nl)?$/i.test(t("country")) ? sample.seller.country : t("country").toUpperCase(),
     email: t("email"), phone: t("phone"), website: t("website"), kvk: or("kvk", "00000000"), vat_id: or("vat_id", "NL000000000B00").toUpperCase(),
-    footer_lines: t("footer_text") ? t("footer_text").split(/\n/) : [], accent_color: /^#[0-9a-f]{6}$/i.test(p.accent_color) ? p.accent_color : "#1a1a1a", logo};
+    footer_lines: t(FOOTERS[language]) ? t(FOOTERS[language]).split(/\n/) : [], accent_color: /^#[0-9a-f]{6}$/i.test(p.accent_color) ? p.accent_color : "#1a1a1a", logo};
   const number = C() ? numberOf(C()) : "?";
   try {
-    const html = renderTemplate(draft.templates.main?.html ?? BOOT.template, {...BOOT.sample, seller, invoice: {...BOOT.sample.invoice, number}});
+    const html = renderTemplate(draft.templates.main?.html ?? BOOT.template, {...sample, seller, invoice: {...sample.invoice, number}});
     $("preview").srcdoc = html.replace(/<head[^>]*>/i, m => m + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">`);
-    $("preview_note").textContent = "Preview with a made-up order and customer. Your details appear as you type.";
+    $("preview_note").textContent = "Preview with a made-up order. A real invoice follows the customer's language on bol.com.";
   } catch (e) { $("preview_note").textContent = "The preview was not updated: " + e.message; }
 }
 const fit = () => { const w = $("sheet").clientWidth, s = w / 794; $("preview").style.transform = `scale(${s})`; $("preview").parentElement.style.height = 1123 * s + "px"; };
@@ -359,7 +376,7 @@ $("vars").append(...VARS.flatMap(([k, v]) => [el("dt", {textContent: k}), el("dd
 const put = (id, value) => { if ($(id).value !== String(value ?? "")) $(id).value = value ?? ""; };
 function showErrors() {
   for (const [key] of FIELDS) { const e = fieldError(key, P()[key] || ""); $(key + "_err").textContent = e; $(key).setAttribute("aria-invalid", Boolean(e)); }
-  $("footer_text_err").textContent = hasIban(P().footer_text || "") ? "bol.com does not allow a bank account number on the invoice." : "";
+  for (const id of Object.values(FOOTERS)) $(id + "_err").textContent = hasIban(P()[id] || "") ? "bol.com does not allow a bank account number on the invoice." : "";
   $("counter_err").textContent = C() ? counterError(C()) : "";
   $("sample").textContent = C() ? numberOf(C()) : "";
   $("template_err").textContent = draft.templates.main ? templateError(draft.templates.main.html) : "";
@@ -390,7 +407,7 @@ function readEans() {
 function fill() {
   const p = P();
   for (const [key] of FIELDS) put(key, p[key]);
-  put("accent_color", p.accent_color || "#1a1a1a"); put("footer_text", p.footer_text); put("default_vat_rate", p.default_vat_rate ?? 21);
+  put("accent_color", p.accent_color || "#1a1a1a"); for (const id of Object.values(FOOTERS)) put(id, p[id]); put("default_vat_rate", p.default_vat_rate ?? 21);
   if (C()) { put("prefix", C().prefix); put("next", C().next); put("padding", C().padding); }
   put("template", draft.templates.main?.html ?? BOOT.template);
   $("logo_err").textContent = "";
@@ -398,7 +415,9 @@ function fill() {
 }
 function edited() { touched = true; showErrors(); showState(); preview(); }
 function on(ids, event, apply) { for (const id of ids) $(id).addEventListener(event, () => { apply(id, $(id).value); edited(); }); }
-on([...FIELDS.map(f => f[0]), "accent_color", "footer_text"], "input", (id, v) => { P()[id] = v; });
+on([...FIELDS.map(f => f[0]), "accent_color"], "input", (id, v) => { P()[id] = v; });
+for (const [code, id] of Object.entries(FOOTERS)) on([id], "input", (_, v) => { P()[id] = v; language = code; }); // show what is being typed
+document.querySelectorAll("#languages button").forEach(b => { b.onclick = () => { language = b.dataset.language; drawPreview(); }; });
 on(["default_vat_rate"], "change", (id, v) => { P()[id] = +v; });
 on(["prefix"], "input", (id, v) => { C().prefix = v.trim(); });
 on(["next", "padding"], "input", (id, v) => { C()[id] = v === "" ? null : Number(v); });

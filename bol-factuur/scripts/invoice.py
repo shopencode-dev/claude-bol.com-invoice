@@ -21,24 +21,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import render  # noqa: E402
+from languages import LANGUAGES, country_name, detect, fmt_date, fmt_eur, fmt_rate  # noqa: E402
 
 CENT = Decimal("0.01")
 NL_RATES = {Decimal(9), Decimal(21)}
 MAX_FOREIGN_RATE = Decimal(27)
-PREVIEW_NUMBER = "CONCEPT"
 
 COUNTRY_ALIASES = {
     "NEDERLAND": "NL", "NETHERLANDS": "NL", "THE NETHERLANDS": "NL",
     "BELGIË": "BE", "BELGIE": "BE", "BELGIUM": "BE", "BELGIQUE": "BE",
-}
-COUNTRY_NAMES = {
-    "AT": "Oostenrijk", "BE": "België", "BG": "Bulgarije", "CY": "Cyprus",
-    "CZ": "Tsjechië", "DE": "Duitsland", "DK": "Denemarken", "EE": "Estland",
-    "ES": "Spanje", "FI": "Finland", "FR": "Frankrijk", "GR": "Griekenland",
-    "HR": "Kroatië", "HU": "Hongarije", "IE": "Ierland", "IT": "Italië",
-    "LT": "Litouwen", "LU": "Luxemburg", "LV": "Letland", "MT": "Malta",
-    "NL": "Nederland", "PL": "Polen", "PT": "Portugal", "RO": "Roemenië",
-    "SE": "Zweden", "SI": "Slovenië", "SK": "Slowakije",
+    "PAYS-BAS": "NL",
 }
 
 
@@ -128,10 +120,6 @@ def parse_rate(value):
     return rate
 
 
-def fmt_date(value):
-    return value.strftime("%d-%m-%Y")
-
-
 def today_amsterdam(now=None):
     """Today in Europe/Amsterdam, also on systems without a time zone database."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -148,21 +136,12 @@ def today_amsterdam(now=None):
 
 # --- formatting ------------------------------------------------------------
 
-def fmt_eur(amount, places=2):
-    text = f"{amount:,.{places}f}"
-    return "€\u00a0" + text.replace(",", "_").replace(".", ",").replace("_", ".")
-
-
-def fmt_unit(net, quantity):
+def fmt_unit(net, quantity, language="nl"):
     """Unit price that multiplies back to the line amount: 2 decimals, else 4."""
     unit = net / quantity
     if unit == unit.quantize(CENT):
-        return fmt_eur(unit)
-    return fmt_eur(unit.quantize(Decimal("0.0001"), ROUND_HALF_UP), 4)
-
-
-def fmt_rate(rate):
-    return f"{rate.normalize():f}".replace(".", ",") + "%"
+        return fmt_eur(unit, language=language)
+    return fmt_eur(unit.quantize(Decimal("0.0001"), ROUND_HALF_UP), 4, language)
 
 
 # --- seller profile --------------------------------------------------------
@@ -176,13 +155,18 @@ def valid_vat_checksum(vat_id):
     return sum(int(d) * w for d, w in zip(nine, range(9, 1, -1))) % 11 == int(nine[8]) % 11
 
 
-def check_profile(profile, issues):
+def check_profile(profile, issues, language="nl"):
     """Return the seller block for the template; missing legal fields block."""
     p = {k: clean(profile.get(k)) for k in (
         "legal_name", "trade_name", "street", "postcode", "city", "country",
         "email", "phone", "website", "kvk", "vat_id", "accent_color")}
-    footer = "\n".join(" ".join(line.split()) for line in
-                       str(profile.get("footer_text") or "").strip().splitlines())
+    footers = {code: "\n".join(" ".join(line.split()) for line in
+                               str(profile.get(text["footer"]) or "").strip().splitlines())
+               for code, text in LANGUAGES.items()}
+    footer = footers[language]
+    if not footer and any(footers.values()):
+        issues.warn("footer_language", f"The footer text has no {LANGUAGES[language]['name']} version, so this invoice "
+                    "has no footer text. It can be added on the settings page.")
 
     labels = {"legal_name": "legal name", "street": "street and number", "postcode": "postcode",
               "city": "city", "kvk": "KVK number", "vat_id": "VAT identification number"}
@@ -206,7 +190,7 @@ def check_profile(profile, issues):
         elif not valid_vat_checksum(p["vat_id"]):
             issues.warn("seller_vat_checksum", "The check digits of the VAT identification number are wrong. "
                         "It may contain a typo; ask the user to check it.")
-    for text in (footer, p["website"], p["trade_name"], p["legal_name"]):
+    for text in (*footers.values(), p["website"], p["trade_name"], p["legal_name"]):
         if text and render.find_iban(text):
             issues.block("iban", "bol.com does not allow a bank account number on the invoice. "
                          "Remove the IBAN from the texts in the settings.")
@@ -219,7 +203,7 @@ def check_profile(profile, issues):
         "legal_name": p["legal_name"] or "", "trade_name": p["trade_name"] or "",
         "display_name": p["trade_name"] or p["legal_name"] or "",
         "street": p["street"] or "", "postcode": p["postcode"] or "", "city": p["city"] or "",
-        "country": COUNTRY_NAMES.get(country, country),
+        "country": country_name(country, language),
         "email": p["email"] or "", "phone": p["phone"] or "", "website": p["website"] or "",
         "kvk": p["kvk"] or "", "vat_id": p["vat_id"] or "",
         "footer_lines": footer.splitlines(), "accent_color": p["accent_color"], "logo": "",
@@ -275,7 +259,7 @@ def read_request(raw, issues):
         "name": take("customer_name"), "street": take("customer_street"),
         "postcode_city": take("customer_postcode_city"),
         "extra_lines": [c for c in map(clean, raw.get("customer_extra_lines") or []) if c],
-        "country": take("customer_country"),
+        "country": take("customer_country"), "language": take("language", required=False),
         "kvk": take("customer_kvk", required=False), "vat": take("customer_vat", required=False),
         "lines": [],
     }
@@ -471,32 +455,49 @@ def plan_number(r, profile_id, profile, counters, existing, delivery, today, con
 
 # --- plan ------------------------------------------------------------------
 
-def build_context(r, seller, groups, number, invoice_date, delivery, preview):
-    """Everything the template may print, already formatted as Dutch text."""
+def build_context(r, seller, groups, number, invoice_date, delivery, preview, language):
+    """Everything the template may print, already formatted in the invoice language."""
+    text = LANGUAGES[language]
+    company_number = text["company_number"].get(r["country"]) or text["company_number"][None]
+
+    def date(value):
+        return fmt_date(value, language)
+
+    def eur(amount):
+        return fmt_eur(amount, language=language)
+
+    def rate(value):
+        return fmt_rate(value, language)
     return {
-        "invoice": {"number": number, "date": fmt_date(invoice_date), "delivery_date": fmt_date(delivery),
-                    "order_number": r["order_number"], "order_date": fmt_date(r["order_date"]),
-                    "preview": preview},
+        "label": {**text["labels"], "customer_kvk": company_number},
+        "invoice": {"number": number, "date": date(invoice_date), "delivery_date": date(delivery),
+                    "order_number": r["order_number"], "order_date": date(r["order_date"]),
+                    "preview": preview, "language": language},
         "seller": seller,
         "customer": {"name": r["name"], "extra_lines": r["extra_lines"], "street": r["street"],
                      "postcode_city": r["postcode_city"],
-                     "country": "" if r["country"] == "NL" else COUNTRY_NAMES.get(r["country"], r["country"]),
+                     "country": "" if r["country"] == "NL" else country_name(r["country"], language),
                      "kvk": r["kvk"] or "", "vat_id": r["vat"] or ""},
         "lines": [{"title": l["title"], "ean": l["ean"], "quantity": str(l["quantity"]),
-                   "unit_net": fmt_unit(l["net"], l["quantity"]), "vat_rate": fmt_rate(l["rate"]),
-                   "net": fmt_eur(l["net"]), "gross": fmt_eur(l["gross"])} for l in r["lines"]],
-        "vat_groups": [{"rate": fmt_rate(g["rate"]), "net": fmt_eur(g["net"]), "vat": fmt_eur(g["vat"]),
-                        "gross": fmt_eur(g["gross"])} for g in groups],
-        "totals": {"net": fmt_eur(sum(g["net"] for g in groups)), "vat": fmt_eur(sum(g["vat"] for g in groups)),
-                   "gross": fmt_eur(sum(g["gross"] for g in groups))},
+                   "unit_net": fmt_unit(l["net"], l["quantity"], language), "vat_rate": rate(l["rate"]),
+                   "net": eur(l["net"]), "gross": eur(l["gross"])} for l in r["lines"]],
+        "vat_groups": [{"rate": rate(g["rate"]), "net": eur(g["net"]), "vat": eur(g["vat"]),
+                        "gross": eur(g["gross"])} for g in groups],
+        "totals": {"net": eur(sum(g["net"] for g in groups)), "vat": eur(sum(g["vat"] for g in groups)),
+                   "gross": eur(sum(g["gross"] for g in groups))},
     }
 
 
 def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_date=None, vat_rates=None,
-            confirmed=(), preview=False, template=None, today=None, check_engine=True):
+            confirmed=(), language=None, preview=False, template=None, today=None, check_engine=True):
     """Run every check. Returns (result for the skill, plan for render.py or None)."""
     issues, today = Issues(), today or today_amsterdam()
     r, readable = read_request(request, issues)
+
+    language = language or detect(r["language"])
+    if not language:
+        issues.ask("language", f"The customer's language on the page ('{r['language'] or 'unreadable'}') is not clearly "
+                   "Dutch or French. In which of these two should the invoice be?", "--language nl or --language fr")
 
     if existing and not profile_id:
         profile_id = existing["data"].get("profile_id")
@@ -505,7 +506,7 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
         issues.block("profile_changed", "The number of this order was reserved with another seller profile: "
                      f"{existing['data']['profile_id']}.")
     profile = profiles[chosen]["data"] if chosen else {}
-    seller = check_profile(profile, issues) if chosen else None
+    seller = check_profile(profile, issues, language or "nl") if chosen else None
 
     delivery = None
     given = delivery_date or (existing and existing["data"].get("delivery_date"))
@@ -535,22 +536,26 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
     numbering = None
     if issues.status == "ok":
         if preview:
-            numbering = {"number": PREVIEW_NUMBER, "invoice_date": today, "reused": False,
+            numbering = {"number": LANGUAGES[language]["labels"]["draft"], "invoice_date": today, "reused": False,
                          "reserve_ops": [], "created_ops": []}
         else:
             numbering = plan_number(r, chosen, profile, counters, existing, delivery, today,
                                     set(confirmed), issues)
     plan = None
     if numbering:
-        context = build_context(r, seller, groups, numbering["number"], numbering["invoice_date"], delivery, preview)
+        context = build_context(r, seller, groups, numbering["number"], numbering["invoice_date"], delivery, preview,
+                                language)
         logo_asset = clean(profile.get("logo_asset"))
-        name = PREVIEW_NUMBER if preview else f"Factuur-{numbering['number']}"
+        name = numbering["number"] if preview else f"{LANGUAGES[language]['file']}-{numbering['number']}"
         plan = {"context": context, "logo_asset": logo_asset, "filename": f"{name}-{r['order_number']}.pdf"}
         try:
             render.build_html(context, template)
         except render.TemplateProblem as error:
             issues.block("template", f"The invoice template cannot be used: {error}")
             plan = None
+        if language != "nl" and template and not re.search(r"\blabel\.|\binvoice\.language\b", template):
+            issues.warn("template_language", "The custom template has fixed headings, so they are not translated. Use the "
+                        "label fields, for example {{ label.invoice }}, to have them in the invoice language.")
         month = delivery.month % 12 + 1
         deadline = dt.date(delivery.year + (delivery.month == 12), month, 15)
         if numbering["invoice_date"] > deadline:
@@ -561,9 +566,10 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
         result.update({
             "invoice_number": numbering["number"], "reused_number": numbering["reused"],
             "profile_id": chosen, "logo_asset": plan["logo_asset"], "filename": plan["filename"],
+            "invoice_language": language,
             "summary": {"customer": r["name"], "lines": plan["context"]["lines"],
                         "vat_groups": plan["context"]["vat_groups"], "totals": plan["context"]["totals"],
-                        "invoice_date": plan["context"]["invoice"]["date"], "delivery_date": fmt_date(delivery)},
+                        "invoice_date": fmt_date(numbering["invoice_date"]), "delivery_date": fmt_date(delivery)},
             "reserve_ops": numbering["reserve_ops"], "created_ops": numbering["created_ops"],
         })
     return result, plan
@@ -580,7 +586,7 @@ SAMPLE_REQUEST = {
     "order_number": "C000TEST01", "order_date": "13-10-2026", "total_incl": "51.35",
     "customer_kvk": "87654321", "customer_vat": None, "customer_name": "Test Klant",
     "customer_street": "Klantweg 25", "customer_postcode_city": "5678 CD Utrecht", "customer_country": "NL",
-    "bol_account": "Voorbeeldwinkel",
+    "bol_account": "Voorbeeldwinkel", "language": "nl Dutch",
     "lines": [
         {"title": "Voorbeeldproduct met 21% btw", "ean": "8700000000011", "quantity": 2,
          "unit_incl": "19.50", "total_incl": "39.00"},
@@ -590,11 +596,24 @@ SAMPLE_REQUEST = {
 }
 
 
-def sample_context():
+SAMPLE_CHANGES_FR = {
+    "language": "fr French", "customer_kvk": "0123.456.749", "customer_name": "Client Test",
+    "customer_street": "Rue de l'Exemple 25", "customer_postcode_city": "1000 Bruxelles", "customer_country": "BE",
+}
+
+
+def sample_context(language="nl"):
     """Made-up invoice for template checks and the preview on the settings page."""
+    request, rates = SAMPLE_REQUEST, None
+    if language == "fr":
+        titles = ("Produit d'exemple avec 21 % de TVA", "Produit d'exemple avec 6 % de TVA")
+        request = {**request, **SAMPLE_CHANGES_FR,
+                   "lines": [{**line, "title": title} for line, title in zip(request["lines"], titles)]}
+        rates = {None: Decimal(21), "8700000000028": Decimal(6)}
     counters = {"main": {"data": {"prefix": "2026-", "next": 1, "padding": 4}, "version": 1}}
-    result, plan = prepare(SAMPLE_REQUEST, {"main": {"data": SAMPLE_PROFILE, "version": 1}}, counters, None,
-                           delivery_date="15-10-2026", today=dt.date(2026, 10, 16), check_engine=False)
+    result, plan = prepare(request, {"main": {"data": SAMPLE_PROFILE, "version": 1}}, counters, None,
+                           delivery_date="15-10-2026", vat_rates=rates, today=dt.date(2026, 10, 16),
+                           check_engine=False)
     if not plan:
         raise RuntimeError(result["issues"])
     return plan["context"]
@@ -622,6 +641,7 @@ def main(argv=None):
     p.add_argument("--profile-id")
     p.add_argument("--delivery-date", help="DD-MM-YYYY, as the user gave it")
     p.add_argument("--vat-rate", action="append", help="21 for all lines, or <EAN>=9; repeatable")
+    p.add_argument("--language", choices=sorted(LANGUAGES), help="only if the page does not show a usable language")
     p.add_argument("--confirm", action="append", default=[], choices=["foreign_vat", "year_prefix", "total_changed"])
     p.add_argument("--template", help="custom template: HTML file or store document")
     p.add_argument("--preview", action="store_true", help="draft without a number; writes nothing")
@@ -649,7 +669,7 @@ def main(argv=None):
             json.loads(Path(args.request).read_text(encoding="utf-8")), profiles,
             load_docs(args.counters) if args.counters else {}, None if args.preview else existing,
             profile_id=args.profile_id, delivery_date=args.delivery_date, vat_rates=parse_rate_args(args.vat_rate),
-            confirmed=args.confirm, preview=args.preview,
+            confirmed=args.confirm, language=args.language, preview=args.preview,
             template=render.load_template(args.template) if args.template else None)
     except (OSError, json.JSONDecodeError, InvalidOperation, render.TemplateProblem) as error:
         print(f"error: {error}", file=sys.stderr)

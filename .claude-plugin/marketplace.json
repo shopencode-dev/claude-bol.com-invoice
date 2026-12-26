@@ -7,7 +7,7 @@
     {
       "name": "bol-factuur",
       "source": "./bol-factuur",
-      "description": "Makes a Dutch PDF invoice from an open bol.com invoice request, with your own seller details, logo, number series and HTML template.",
+      "description": "Makes a Dutch or French PDF invoice from an open bol.com invoice request, in the customer's language, with your own seller details, logo, number series and HTML template.",
       "category": "productivity"
     }
   ]

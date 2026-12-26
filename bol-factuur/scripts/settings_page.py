@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the settings artifact: templates/settings.html plus the default invoice template.
 
-The page needs the default template, a made-up invoice and the list of required
-fields for its live preview. They are filled in here so they exist only once.
+The page needs the default template, a made-up invoice per language and the lists
+of required fields for its live preview. They are filled in here so they exist only once.
 """
 
 import argparse
@@ -17,10 +17,10 @@ import render  # noqa: E402
 
 
 def build():
-    sample = invoice.sample_context()
+    samples = {code: invoice.sample_context(code) for code in invoice.LANGUAGES}
     boot = json.dumps({
         "template": render.DEFAULT_TEMPLATE.read_text(encoding="utf-8"),
-        "sample": sample, "required": render.required_fields(sample),
+        "samples": samples, "required": {code: render.required_fields(sample) for code, sample in samples.items()},
     }, ensure_ascii=False).replace("<", "\\u003c")
     page = (render.ROOT / "templates" / "settings.html").read_text(encoding="utf-8")
     version = json.loads((render.ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]

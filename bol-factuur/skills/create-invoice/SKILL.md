@@ -1,13 +1,15 @@
 ---
 name: create-invoice
-description: Makes a Dutch PDF invoice with a sequential number from the bol.com invoice request open in the browser (partner.bol.com/sdd/invoice-requests/upload/...). Use when the user asks, in any language, for an invoice or a draft invoice for a bol.com order or request, for example "create invoice", "factuur maken", "Rechnung erstellen", "créer une facture" or "fatura oluştur".
+description: Makes a PDF invoice with a sequential number from the bol.com invoice request open in the browser (partner.bol.com/sdd/invoice-requests/upload/...), in Dutch or French after the customer's language on that page. Use when the user asks, in any language, for an invoice or a draft invoice for a bol.com order or request, for example "create invoice", "factuur maken", "Rechnung erstellen", "créer une facture" or "fatura oluştur".
 ---
 
 # Create invoice
 
-## Language
+## Two languages, kept apart
 
-Write everything the user reads in the language of their latest message, whatever that language is. This file and the script messages are in English only as a source: translate them, and never let them decide the language of your reply. Keep codes, amounts, dates, invoice numbers and button names such as "Save invoice" as they are. The invoice itself is always in Dutch.
+**The chat:** write everything the user reads in the language of their latest message, whatever that language is. This file and the script messages are in English only as a source: translate them, and never let them decide the language of your reply. Keep codes, amounts, dates, invoice numbers and button names such as "Save invoice" as they are.
+
+**The invoice:** Dutch or French, taken from the Language field on the page. The script decides it. The language of the chat has no influence on it, so do not ask about it unless the script does.
 
 ## Ground rules
 
@@ -28,6 +30,7 @@ Make a new folder in the working directory and write `request.json`:
 | `order_number` | Order number |
 | `order_date` | Order date (`DD-MM-YYYY`) |
 | `total_incl` | Total amount (incl. VAT), as shown: `"€ 19,50"` |
+| `language` | Language, the whole value as shown, for example `"nl Dutch"` or `"fr French"` |
 | `customer_kvk`, `customer_vat` | Chamber of Commerce number, VAT number (`null` for `-`) |
 | `customer_name`, `customer_street`, `customer_postcode_city`, `customer_country` | Lines of the billing address, in order |
 | `customer_extra_lines` | List of any other lines between name and street |
@@ -52,7 +55,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/invoice.py" prepare --request request.jso
 
 - `--existing`: the file of the `invoices/<order number>` record; `none` only if that record really does not exist.
 - `--template`: the file of `templates/main`, if it exists.
-- `--preview`: when the user wants a draft. It uses no number and prints CONCEPT across the page; skip steps 4 and 6.
+- `--language`: only when the script asks for the invoice language, with the user's answer.
+- `--preview`: when the user wants a draft. It uses no number and prints CONCEPT or BROUILLON across the page; skip steps 4 and 6.
 
 Act on `status`:
 
@@ -85,6 +89,6 @@ Send the `created_ops` list. If the reply in step 4 returned another version for
 
 ## 7. Hand over
 
-Send the PDF to the user as a file and state briefly: invoice number, customer, delivery date, amount excluding VAT, VAT and total. Then what is left for them to do: download the PDF, drag it to the upload area on the page, check it and click "Save invoice".
+Send the PDF to the user as a file and state briefly: invoice number, invoice language (`invoice_language`), customer, delivery date, amount excluding VAT, VAT and total. Then what is left for them to do: download the PDF, drag it to the upload area on the page, check it and click "Save invoice".
 
 Do not try to upload the file to the page and do not click "Save invoice". Delete `request.json` and `plan.json`, which contain customer details.

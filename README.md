@@ -1,21 +1,24 @@
-# bol.com invoice generator: Dutch PDF invoices (facturen) with Claude
+# bol.com invoice generator: Dutch and French PDF invoices with Claude
 
-**bol-factuur** is a free, open-source Claude plugin for bol.com sellers. Open an invoice request in the bol.com partner panel, ask Claude to create the invoice, and get a Dutch PDF invoice (*factuur*) with your own company details, logo, VAT (*btw*) breakdown and sequential invoice number.
+**bol-factuur** is a free, open-source Claude plugin for bol.com sellers. Open an invoice request in the bol.com partner panel, ask Claude to create the invoice, and get a PDF invoice with your own company details, logo, VAT breakdown and sequential invoice number. The invoice is in Dutch (*factuur*) or French (*facture*), whichever language bol.com shows for the customer.
 
-Talk to Claude in any language: English, Dutch, German, French, Turkish or whichever you prefer. The invoice itself is always in Dutch.
+Talk to Claude in any language: English, Dutch, German, French, Turkish or whichever you prefer. That does not change the language of the invoice.
 
-[Install](#install-the-bolcom-invoice-plugin) · [How it works](#how-to-create-a-bolcom-invoice) · [Invoice template](#customise-the-invoice-template) · [FAQ](#frequently-asked-questions) · [Nederlands](#factuur-maken-voor-bolcom)
+[Install](#install-the-bolcom-invoice-plugin) · [How it works](#how-to-create-a-bolcom-invoice) · [Invoice template](#customise-the-invoice-template) · [FAQ](#frequently-asked-questions) · [Nederlands](#factuur-maken-voor-bolcom) · [Français](#créer-une-facture-pour-bolcom)
 
-![Example of a Dutch bol.com invoice PDF with logo, KVK number, btw-id and VAT breakdown of 21% and 9%](docs/bol-com-invoice-example.png)
+| Dutch customer | French-speaking customer |
+|---|---|
+| ![Example of a Dutch bol.com invoice (factuur) with logo, KVK number, btw-id and VAT of 21% and 9%](docs/bol-com-invoice-example.png) | ![Example of a French bol.com invoice (facture) with logo, TVA number and VAT of 21% and 6%](docs/bol-com-facture-example.png) |
 
 ## Features
 
 - **Reads the bol.com invoice request** from the page you have open: order number, customer, products, EANs and prices.
+- **Picks the invoice language automatically**, Dutch or French, from the customer's language on the page.
 - **Prints the seller details a Dutch invoice needs:** legal name, address, KVK number, VAT identification number (btw-id) and contact details.
 - **Puts your logo on the invoice**, from a PNG, JPG or SVG file.
-- **Splits VAT to the cent** for 21% and 9%, including orders with both rates.
+- **Splits VAT to the cent**, including orders with more than one rate.
 - **Numbers invoices sequentially.** An order keeps its number, and a number is never used twice.
-- **Lets you edit the HTML and CSS template** with a live A4 preview.
+- **Lets you edit the HTML and CSS template** with a live A4 preview in both languages.
 - **Supports several seller accounts**, each with its own details and logo.
 - **Stops instead of guessing** when totals do not match, a required field is missing or the VAT treatment is unclear.
 
@@ -47,7 +50,7 @@ To try it without using an invoice number, ask for a draft. The PDF then has CON
 
 ## Customise the invoice template
 
-The default is a clean A4 invoice in Dutch. Change its HTML and CSS on the settings page, or ask Claude to do it, for example "make the heading smaller and move the logo to the right". The preview updates as you type.
+The default is a clean A4 invoice. One template serves both Dutch and French. Change its HTML and CSS on the settings page, or ask Claude to do it, for example "make the heading smaller and move the logo to the right". The preview updates as you type.
 
 A template is only accepted if every required field is still visible, so a design change cannot remove your KVK number, btw-id or VAT amounts by accident.
 
@@ -56,6 +59,10 @@ A template is only accepted if every required field is still visible, so a desig
 ### What does a Dutch bol.com invoice need to show?
 
 The plugin prints the seller's legal name, address, KVK number and VAT identification number, the customer's name and address, invoice number, invoice date, delivery date, products, quantities, prices excluding VAT, VAT rate and amount, and the total. It also prints the bol.com order number. The rules come from the [Dutch Tax Administration](https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/administratie_bijhouden/facturen_maken/factuureisen/factuureisen) and the [bol.com partner platform](https://partnerplatform.bol.com/en/need-help/finance/invoice-business-customers/).
+
+### In which language is the invoice?
+
+In the customer's language: Dutch or French, the two languages bol.com shows on invoice requests. Headings, dates, amounts and country names all follow it. You can write to Claude in any language without changing the invoice.
 
 ### Can I add my IBAN to the invoice?
 
@@ -84,6 +91,10 @@ No. It is an independent project by Shopencode, not made or endorsed by bol.com.
 ## Factuur maken voor bol.com
 
 Verkoop je via bol.com en vraagt een zakelijke klant om een factuur? Open het factuurverzoek in het partnerplatform en vraag Claude in het Nederlands om de factuur te maken. Je krijgt een pdf met je eigen logo, bedrijfsgegevens, KVK-nummer, btw-id, btw-specificatie en een opvolgend factuurnummer. Je uploadt de factuur daarna zelf bij bol.com.
+
+## Créer une facture pour bol.com
+
+Vous vendez sur bol.com et un client francophone demande une facture ? Ouvrez la demande de facture sur la plateforme partenaire et demandez à Claude, en français, de créer la facture. Vous recevez un PDF en français avec votre logo, vos coordonnées, votre numéro de TVA, le détail de la TVA et un numéro de facture séquentiel. Vous l'envoyez ensuite vous-même sur bol.com.
 
 ## Contributing
 

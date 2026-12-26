@@ -239,7 +239,11 @@ def main(argv=None):
         template = load_template(args.template) if args.template else None
         if args.command == "check-template":
             import invoice
-            build_html(invoice.sample_context(), template)
+            for code, language in invoice.LANGUAGES.items():
+                try:
+                    build_html(invoice.sample_context(code), template)
+                except TemplateProblem as error:
+                    raise TemplateProblem(f"{language['name']} invoice: {error}") from error
             print(json.dumps({"status": "ok"}))
             return 0
         plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
