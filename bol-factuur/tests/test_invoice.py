@@ -269,8 +269,22 @@ class Stops(unittest.TestCase):
         self.assertEqual(codes(Store(default_vat_rate=0).prepare()[0]), ["vat_zero"])
 
     def test_delivery_date(self):
-        for value in (None, "12-10-2026", "17-10-2026", "2026-10-15", "31-02-2026"):
+        for value in ("12-10-2026", "17-10-2026", "2026-10-15", "31-02-2026"):
             self.assertEqual(codes(Store().prepare(delivery_date=value)[0]), ["delivery_date"], value)
+
+    def test_unknown_delivery_date_does_not_stop_the_invoice(self):
+        store = Store()
+        result, plan = store.prepare(delivery_date=None)
+        self.assertEqual((result["status"], [w["code"] for w in result["warnings"]]), ("ok", ["delivery_date_assumed"]))
+        self.assertEqual(plan["context"]["invoice"]["delivery_date"], "13-10-2026")  # the order date
+        store.write(result["reserve_ops"])
+        store.write(result["created_ops"])
+        corrected, plan = store.prepare(delivery_date="15-10-2026")
+        self.assertEqual((corrected["invoice_number"], corrected["warnings"]), ("2026-0001", []))
+        self.assertEqual(plan["context"]["invoice"]["delivery_date"], "15-10-2026")
+        store.write(corrected["reserve_ops"])
+        self.assertEqual(store.docs["invoices/C000TEST01"][0]["delivery_date"], "15-10-2026")
+        self.assertEqual(store.docs["counters/main"][0]["next"], 2)
 
     def test_unknown_account_asks(self):
         self.assertEqual(codes(Store().prepare(request(bol_account="Andere winkel"))[0]), ["profile"])

@@ -21,6 +21,10 @@ On claude.ai, open [Customize > Plugins](https://claude.ai/customize/plugins), c
 
 You can also just ask in your own words. The invoice request is a page like `https://partner.bol.com/sdd/invoice-requests/upload/...`. You upload the PDF and click **Save invoice** yourself.
 
+## Delivery date
+
+A Dutch invoice shows the delivery date, but the bol.com page does not. Claude does not hold up the invoice for it: the order date is printed as delivery date, and Claude tells you so. If the order was delivered on another day, give Claude that date, for example "delivered on 15-10-2026". The invoice is made again with the same number.
+
 ## Settings page
 
 | Section | What you do there |

@@ -555,10 +555,12 @@ def prepare(request, profiles, counters, existing, *, profile_id=None, delivery_
 
     delivery = None
     given = delivery_date or (existing and existing["data"].get("delivery_date"))
-    if not given:
-        issues.ask("delivery_date", "The delivery date is not on the page. When was the order delivered? "
-                   "Do not silently use the order date.", "--delivery-date DD-MM-YYYY")
-    else:
+    if not given and r["order_date"]:  # never hold up the invoice for this; the user is told and can correct it
+        given = fmt_date(r["order_date"])
+        issues.warn("delivery_date_assumed", f"The delivery date is not known, so the order date {given} is printed as "
+                    "delivery date. If the order was delivered on another day, the user can give that date and the "
+                    "invoice is made again with the same number.")
+    if given:
         try:
             delivery = parse_date(given)
             if delivery > today or (r["order_date"] and delivery < r["order_date"]):
@@ -683,7 +685,7 @@ def main(argv=None):
     p.add_argument("--counters", help="documents of the `counters` collection (not needed with --preview)")
     p.add_argument("--existing", required=True, help="document invoices/<order number>, or 'none' if it does not exist")
     p.add_argument("--profile-id")
-    p.add_argument("--delivery-date", help="DD-MM-YYYY, as the user gave it")
+    p.add_argument("--delivery-date", help="DD-MM-YYYY, if known; otherwise the order date is used")
     p.add_argument("--vat-rate", action="append", help="21 for all lines, or <EAN>=9; repeatable")
     p.add_argument("--language", choices=sorted(LANGUAGES), help="only if the page does not show a usable language")
     p.add_argument("--confirm", action="append", default=[], choices=["foreign_vat", "year_prefix", "total_changed"])

@@ -42,7 +42,7 @@ Talk to Claude in any language: English, Dutch, German, French, Turkish or which
 1. **Set up once.** Run `/bol-factuur:invoice-settings`. Claude makes a private settings page for you. Enter your seller details, upload your logo, choose your next invoice number and click **Save**.
 2. **Open the invoice request** in your browser: `https://partner.bol.com/sdd/invoice-requests/upload/...`
 3. **Ask Claude** to create the invoice, in your own words, or run `/bol-factuur:create-invoice`.
-4. **Give the delivery date.** Claude asks for it because it is not on the page.
+4. **Check the delivery date.** It is not on the bol.com page, so the order date is used. If the order arrived on another day, tell Claude the date and you get a corrected PDF with the same number.
 5. **Upload the PDF** to the bol.com page, check it and click **Save invoice** yourself.
 
 To try it without using an invoice number, ask for a draft. The PDF then has CONCEPT printed across it.

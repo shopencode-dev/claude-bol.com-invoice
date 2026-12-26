@@ -47,13 +47,14 @@ Find the settings page, then read to files: the collections `profiles` and `coun
 
 ## 3. Validate
 
-The delivery date is not on the page. If there is no `invoices/<order number>` record, ask the user for it. Never use the order date instead.
+Do not ask for the delivery date and do not wait for it. Pass `--delivery-date` only if the user gave the date or the page shows one. Without it the script uses the date of an earlier record, or else the order date.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/invoice.py" prepare --request request.json --profiles PROFILES --counters COUNTERS --existing none --delivery-date DD-MM-YYYY --out plan.json
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/invoice.py" prepare --request request.json --profiles PROFILES --counters COUNTERS --existing none --out plan.json
 ```
 
 - `--existing`: the file of the `invoices/<order number>` record; `none` only if that record really does not exist.
+- `--delivery-date DD-MM-YYYY`: only a date from the user or the page.
 - `--template`: the file of `templates/main`, if it exists.
 - `--language`: only when the script asks for the invoice language, with the user's answer.
 - `--preview`: when the user wants a draft. It uses no number and prints CONCEPT or BROUILLON across the page; skip steps 4 and 6.
@@ -62,7 +63,7 @@ Act on `status`:
 
 - `needs_input`: ask all questions in `issues` in one message. Then run again with the option from `resolve_with`. Pass `--confirm` and `--vat-rate` only on the user's explicit answer.
 - `blocked`: explain why and stop. Do not work around it. If seller details are missing, give the link to the settings page.
-- `ok`: pass on any `warnings` and continue.
+- `ok`: continue through step 7 without asking for confirmation. Mention any `warnings` briefly when you hand over the PDF.
 
 If `logo_asset` is set, read the logo to a file now with `read_asset`.
 
@@ -90,5 +91,9 @@ Send the `created_ops` list. If the reply in step 4 returned another version for
 ## 7. Hand over
 
 Send the PDF to the user as a file and state briefly: invoice number, invoice language (`invoice_language`), customer, delivery date, amount excluding VAT, VAT and total. Then what is left for them to do: download the PDF, drag it to the upload area on the page, check it and click "Save invoice".
+
+With the warning `delivery_date_assumed`, say in one sentence that the order date was printed as delivery date, and that the user can give the real date before uploading. If they do, start again at step 2 with `--delivery-date`; the order keeps its number.
+
+An error message of bol.com on the page, such as "Something went wrong. Retry later.", does not stop the invoice as long as the fields can be read. Ask the user to reload the page before uploading.
 
 Do not try to upload the file to the page and do not click "Save invoice". Delete `request.json` and `plan.json`, which contain customer details.
